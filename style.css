@@ -80,6 +80,10 @@
         background-color: #fff;
     }
 
+    .profile-pic {
+        width: 240px;
+    }
+
     .section-intro {
         max-width: 40rem;
         margin-top: 0.5rem;
@@ -511,4 +515,128 @@
         stroke-width: 6.5;
         stroke-linecap: round;
         stroke-linejoin: round;
+    }
+
+    .statement {
+        display: grid;
+        justify-items: start;
+        margin-bottom: 0;
+        transform-origin: 0 0;
+        white-space: nowrap;
+    }
+
+    .statement > span {
+        grid-area: 1 / 1;
+    }
+
+    .statement-upper {
+        font-weight: 800;
+        letter-spacing: -0.04em;
+        text-transform: uppercase;
+        color: #111;
+    }
+
+    .statement-text {
+        opacity: 0;
+    }
+
+    .projects-pin {
+        overflow: hidden;
+    }
+
+    .statement-cue {
+        position: absolute;
+        left: 50%;
+        bottom: 2rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.25rem;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #5c636a;
+        transform: translateX(-50%);
+        pointer-events: none;
+    }
+
+    /* Pencil-sketch scrollbar (drawn by assets/js/sketch-scrollbar.js on mouse/trackpad devices) */
+    .has-sketch-scrollbar {
+        scrollbar-width: none;
+    }
+
+    .has-sketch-scrollbar::-webkit-scrollbar {
+        display: none;
+    }
+
+    .sketch-scrollbar {
+        position: fixed;
+        top: 8px;
+        right: 6px;
+        bottom: 8px;
+        z-index: 1050;
+        width: 16px;
+        color: #2a2824;
+        cursor: pointer;
+        touch-action: none;
+    }
+
+    .sketch-scrollbar[hidden] {
+        display: none;
+    }
+
+    .sketch-scrollbar-track,
+    .sketch-scrollbar-thumb {
+        position: absolute;
+        right: 0;
+        left: 0;
+    }
+
+    .sketch-scrollbar-track {
+        top: 0;
+        bottom: 0;
+        opacity: 0.85;
+        transition: opacity 200ms ease;
+    }
+
+    .sketch-scrollbar-thumb {
+        top: 0;
+        cursor: grab;
+        will-change: transform;
+    }
+
+    .sketch-scrollbar svg {
+        display: block;
+        overflow: visible;
+    }
+
+    .sketch-scrollbar-art svg {
+        transition: transform 200ms ease;
+    }
+
+    .sketch-scrollbar:hover .sketch-scrollbar-track {
+        opacity: 1;
+    }
+
+    .sketch-scrollbar:hover .sketch-scrollbar-art svg {
+        transform: scaleX(1.12);
+    }
+
+    .sketch-scrollbar.is-dragging .sketch-scrollbar-art svg {
+        transform: scaleX(1.2);
+    }
+
+    .sketch-scrollbar.is-dragging .sketch-scrollbar-thumb,
+    .sketch-scrollbar-dragging,
+    .sketch-scrollbar-dragging * {
+        cursor: grabbing !important;
+        user-select: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .sketch-scrollbar-track,
+        .sketch-scrollbar-art svg {
+            transition: none;
+        }
     }

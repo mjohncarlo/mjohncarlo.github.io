@@ -10,6 +10,21 @@ const POSTURE = (28 * Math.PI) / 180;
 const HERO_TILT = (-3 * Math.PI) / 180; // .hero-name rotation
 const PAUSE_AFTER = 0.35; // screen heights of scroll the section stays still after the last word lands
 const SIZE = window.innerWidth >= 768 ? "lg" : "sm";
+const PLAYED_KEY = "pen-animation-played"; // sessionStorage: plays once per tab; use localStorage for once ever
+
+const storage = (() => {
+    try {
+        return window.sessionStorage;
+    } catch {
+        return null;
+    }
+})();
+const hasPlayed = () => storage?.getItem(PLAYED_KEY) === "1";
+function markPlayed() {
+    try {
+        storage?.setItem(PLAYED_KEY, "1");
+    } catch {}
+}
 
 const hero = document.querySelector("#hero");
 const pin = document.querySelector(".pen-pin");
@@ -64,12 +79,18 @@ function nearestFrame(i) {
     return null;
 }
 
-function setupWord(heading, i) {
+/* Puts the finished handwritten word in the heading (the same drawing the pen writes). */
+function writeHeading(heading, i) {
     const text = heading.dataset.penText;
     const label = Object.assign(document.createElement("span"), { className: "visually-hidden", textContent: text });
-    const landed = buildWord(text, 17 + i * 31); // stays in the heading
-    const flying = buildWord(text, 17 + i * 31); // written mid-screen, then flicked
+    const landed = buildWord(text, 17 + i * 31);
     heading.replaceChildren(label, landed.svg);
+    return { text, landed };
+}
+
+function setupWord(heading, i) {
+    const { text, landed } = writeHeading(heading, i);
+    const flying = buildWord(text, 17 + i * 31); // written mid-screen, then flicked
     landed.svg.style.visibility = "hidden";
     floatLayer.appendChild(flying.svg);
 
@@ -308,6 +329,7 @@ function start() {
     function render() {
         request = 0;
         const s = Math.max(0, window.scrollY);
+        if (s >= view.pinTop + pinLength) return finish(s);
 
         for (const word of words) {
             writeWord(word, (s - word.writeStart) / (word.writeEnd - word.writeStart), true);
@@ -343,13 +365,34 @@ function start() {
         if (pose.clip) ctx.restore();
     }
 
-    const requestRender = () => (request ||= requestAnimationFrame(render));
+    /*
+     * Once the section un-pins, the animation is over for good: tear it down and drop the
+     * pin. The page above shrinks by pinLength, so scroll by the same amount to stay put.
+     */
+    function finish(s) {
+        done = true;
+        markPlayed();
+        window.removeEventListener("scroll", requestRender);
+        window.removeEventListener("resize", onResize);
+        clearTimeout(resizeTimer);
+        cancelAnimationFrame(request);
+        for (const word of words) word.landed.svg.style.visibility = "";
+        canvas.remove();
+        floatLayer.remove();
+        spacer.style.height = "";
+        document.documentElement.classList.remove("has-pen");
+        window.scrollTo({ top: s - pinLength, behavior: "instant" });
+    }
+
+    let done = false;
+    const requestRender = () => done || (request ||= requestAnimationFrame(render));
     let resizeTimer = 0;
-    window.addEventListener("scroll", requestRender, { passive: true });
-    window.addEventListener("resize", () => {
+    const onResize = () => {
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(() => (layout(), render()), 150);
-    });
+    };
+    window.addEventListener("scroll", requestRender, { passive: true });
+    window.addEventListener("resize", onResize);
 
     sprite.onload = requestRender;
     sprite.src = "assets/images/pen/pen.webp";
@@ -359,7 +402,11 @@ function start() {
 }
 
 const ready = hero && pin && section && spacer && canvas && floatLayer && headings.length;
-if (ready && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+if (ready && hasPlayed()) {
+    headings.forEach(writeHeading);
+    canvas.remove();
+    floatLayer.remove();
+} else if (ready && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     // Only hide the real "l" once the first Blender frame can replace it.
     Promise.all([document.fonts?.ready, loadImage(frameUrl(0))]).then(([, first]) => {
         if (!first) return;
