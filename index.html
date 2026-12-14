@@ -53,6 +53,21 @@
                     and user-friendly web applications.
                 </p>
 
+                <ul class="profile-details">
+                    <li>
+                        <i class="bi bi-envelope" aria-hidden="true"></i>
+                        <span>marasiganjohncarlo55@gmail.com</span>
+                    </li>
+                    <li>
+                        <i class="bi bi-geo-alt" aria-hidden="true"></i>
+                        <span>Laguna, Philippines</span>
+                    </li>
+                    <li>
+                        <i class="bi bi-telephone" aria-hidden="true"></i>
+                        <span>Available upon request</span>
+                    </li>
+                </ul>
+
                 <div class="d-flex flex-row flex-wrap justify-content-center gap-3">
                     <a href="https://github.com/mjohncarlo" class="text-decoration-none">
                         <i class="bi bi-github"></i>
@@ -197,33 +212,40 @@
     </div>
 
     <div id="contact" class="container contact-section">
-        <section>
-            <h2>Contact</h2>
-            <div class="mt-4 d-flex flex-column gap-3">
+        <section class="chat-section">
+            <header class="chat-intro">
+                <h2>Have something in mind?</h2>
+                <p class="section-intro text-body-secondary">
+                    Whether it's an opportunity, a project, or just a quick hello, I'd love to hear from you.
+                </p>
+            </header>
 
-                <div class="d-flex align-items-center gap-3">
-                    <i class="bi bi-envelope"></i>
-                    <span class="text-body-secondary">
-                        marasiganjohncarlo55@gmail.com
-                    </span>
+            <div class="chat">
+                <div class="chat-head">
+                    <img class="chat-avatar" src="assets/images/avatar.png" alt="" width="64" height="64">
+                    <span class="chat-name">John Carlo <i class="bi bi-chevron-right"></i></span>
                 </div>
 
-                <div class="d-flex align-items-center gap-3">
-                    <i class="bi bi-geo-alt"></i>
-                    <span class="text-body-secondary">
-                        Laguna, Philippines
-                    </span>
+                <div class="chat-body" id="chat-body" aria-live="polite">
+                    <p class="chat-time"><b>Today</b> <span id="chat-time"></span></p>
+                    <p class="bubble in">Hey there!</p>
+                    <p class="bubble in">Add your email below so I can reply, then send me a message.</p>
                 </div>
 
-                <div class="d-flex align-items-center gap-3">
-                    <i class="bi bi-telephone"></i>
-                    <span class="text-body-secondary">
-                        Available upon request
-                    </span>
-                </div>
-
+                <form class="chat-form" id="chat-form" autocomplete="off">
+                    <!-- Honeypot: hidden from people; bots that tick it are ignored. -->
+                    <input type="checkbox" name="botcheck" id="chat-botcheck" class="chat-botcheck" tabindex="-1" autocomplete="off" aria-hidden="true">
+                    <div class="chat-from">
+                        <label class="chat-from-label" for="chat-email">From</label>
+                        <input id="chat-email" class="chat-email" type="email" placeholder="your@email.com" autocomplete="email" maxlength="254" required>
+                    </div>
+                    <div class="chat-compose">
+                        <label class="visually-hidden" for="chat-input">Message</label>
+                        <input id="chat-input" class="chat-input" type="text" placeholder="Message" maxlength="500">
+                        <button type="submit" class="chat-send" id="chat-send" aria-label="Send message" disabled><i class="bi bi-arrow-up"></i></button>
+                    </div>
+                </form>
             </div>
-            <hr class="section-divider">
         </section>
     </div>
     <div class="pen-float" aria-hidden="true"></div>
@@ -232,6 +254,7 @@
     <script type="module" src="assets/js/sketch-scrollbar.js"></script>
     <script type="module" src="assets/js/pen/pen-animation.js"></script>
     <script type="module" src="assets/js/project-gallery.js"></script>
+    <script type="module" src="assets/js/contact-chat.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
         integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous">
         </script>
