@@ -7,7 +7,6 @@ import { buildWord } from "./glyphs.js";
 const FRAME_COUNT = 90;
 const FRAME_MARGIN = 0.05 / 1.1; // empty space above/below the pen in every render
 const POSTURE = (28 * Math.PI) / 180;
-const HERO_TILT = (-3 * Math.PI) / 180; // .hero-name rotation
 const PAUSE_AFTER = 0.35; // screen heights of scroll the section stays still after the last word lands
 const SIZE = window.innerWidth >= 768 ? "lg" : "sm";
 const PLAYED_KEY = "pen-animation-played"; // sessionStorage: plays once per tab; use localStorage for once ever
@@ -29,7 +28,13 @@ function markPlayed() {
 const hero = document.querySelector("#hero");
 const pin = document.querySelector(".pen-pin");
 const section = pin?.querySelector(".portfolio-section");
+const page = pin?.querySelector(".pen-page"); // the sketchbook's first page while the pen plays
 const spacer = pin?.querySelector(".pen-pin-spacer");
+const book = hero?.querySelector(".hero-book");
+const bookShadow = hero?.querySelector(".hero-book-shadow");
+const rings = hero?.querySelector(".hero-rings");
+const pageHoles = hero?.querySelector(".hero-page-holes");
+const BOX_PROPS = ["left", "top", "width", "height", "aspectRatio", "transform"];
 const canvas = document.querySelector(".pen-canvas");
 const floatLayer = document.querySelector(".pen-float");
 const headings = [...document.querySelectorAll("[data-pen-text]")];
@@ -42,6 +47,23 @@ const easeSine = (t) => 0.5 - Math.cos(Math.PI * t) / 2;
 const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 const arc = (t) => Math.sin(Math.PI * t);
 const lerpAngle = (a, b, t) => a + (((((b - a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI) * t;
+
+/*
+ * Book poses. The book starts as the hero shows it: its own box (measured from the CSS) at the
+ * isometric angle. While it turns to face you, its box grows to the viewport, the size of the
+ * first page (the About section) under the cover. From then on the cover layer and the page
+ * share one transform: facing you zoomed out, then full size (the normal page).
+ */
+function bookPoses(w, h, isoBox) {
+    return {
+        iso: { tx: 0, ty: 0, p: 3.1 * isoBox.w, rx: 52, rz: 26, s: 1 },
+        front: { tx: 0, ty: 0.021 * h, p: 2.03 * w, rx: 7, rz: 0, s: w < 768 ? 0.9 : 0.86 },
+        full: { tx: 0, ty: 0, p: 2.03 * w, rx: 0, rz: 0, s: 1 },
+    };
+}
+const mixPose = (a, b, t) => Object.fromEntries(Object.keys(a).map((k) => [k, lerp(a[k], b[k], t)]));
+const poseTransform = (q) =>
+    `translate(${q.tx.toFixed(1)}px, ${q.ty.toFixed(1)}px) perspective(${q.p.toFixed(0)}px) rotateX(${q.rx.toFixed(2)}deg) rotateZ(${q.rz.toFixed(2)}deg) scale(${q.s.toFixed(4)})`;
 
 const frames = [];
 const sprite = new Image();
@@ -167,10 +189,33 @@ function drawPen(ctx, pose, length, width) {
     ctx.restore();
 }
 
-/* Where the "l" glyph sits inside the rotated .hero-name, in hero coordinates. */
+/*
+ * The hero title sits on a 3D sketchbook cover, so the "l" is measured where the browser
+ * actually draws it: invisible zero-size markers are placed at points of the glyph (and at
+ * the cover's corners), and their on-screen positions are read back.
+ */
+const markers = new Map();
+function markerPoint(parent, key, left, top, origin) {
+    let el = markers.get(key);
+    if (!el) {
+        el = document.createElement("span");
+        el.setAttribute("aria-hidden", "true");
+        Object.assign(el.style, { position: "absolute", width: "0", height: "0", pointerEvents: "none" });
+        parent.appendChild(el);
+        markers.set(key, el);
+    }
+    Object.assign(el.style, { left: typeof left === "number" ? `${left}px` : left, top: typeof top === "number" ? `${top}px` : top });
+    const r = el.getBoundingClientRect();
+    return { x: r.left - origin.left, y: r.top - origin.top };
+}
+
+const cross = (a, b, p) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+
+/* Where the "l" glyph sits on the cover, in hero coordinates, plus the cover's outline. */
 function measureLetter() {
     const name = hero.querySelector(".hero-name");
     const slot = hero.querySelector(".l-slot");
+    const cover = hero.querySelector(".hero-cover") || hero;
     const fontSize = parseFloat(getComputedStyle(name).fontSize);
     const measure = document.createElement("canvas").getContext("2d");
     measure.font = `${fontSize}px "Covered By Your Grace"`;
@@ -180,17 +225,37 @@ function measureLetter() {
     const baseline = slot.offsetTop + (slot.offsetHeight - (ascent + descent)) / 2 + ascent;
     const [top, bottom] = [baseline - m.actualBoundingBoxAscent, baseline + m.actualBoundingBoxDescent];
     const [left, right] = [slot.offsetLeft - m.actualBoundingBoxLeft, slot.offsetLeft + m.actualBoundingBoxRight];
-    const [ox, oy] = [name.offsetWidth / 2, name.offsetHeight / 2];
-    const [px, py] = [(left + right) / 2 - ox, (top + bottom) / 2 - oy];
-    const [cos, sin] = [Math.cos(HERO_TILT), Math.sin(HERO_TILT)];
-    const center = { x: name.offsetLeft + ox + px * cos - py * sin, y: name.offsetTop + oy + px * sin + py * cos };
-    const height = bottom - top;
-    const dir = { x: Math.sin(HERO_TILT), y: -Math.cos(HERO_TILT) };
-    const tip = { x: center.x + (dir.x * height) / 2, y: center.y + (dir.y * height) / 2 };
-    let foot = { x: center.x - (dir.x * height) / 2, y: center.y - (dir.y * height) / 2 };
-    const limit = hero.offsetHeight - 12; // the "l" runs off the hero; shrink toward its visible part
-    if (foot.y > limit) foot = mix(tip, foot, (limit - tip.y) / (foot.y - tip.y));
-    return { center, anchor: mix(tip, foot, 0.5), height, width: (right - left) * 0.72, dir };
+
+    const origin = hero.getBoundingClientRect();
+    const at = (key, x, y) => markerPoint(name, key, x, y, origin);
+    const tip = at("tip", (left + right) / 2, top);
+    const end = at("foot", (left + right) / 2, bottom);
+    const sideL = at("left", left, (top + bottom) / 2);
+    const sideR = at("right", right, (top + bottom) / 2);
+    const quad = [["0", "0"], ["100%", "0"], ["100%", "100%"], ["0", "100%"]].map(([x, y], i) => markerPoint(cover, `corner${i}`, x, y, origin));
+
+    const height = Math.hypot(tip.x - end.x, tip.y - end.y) || 1;
+    const dir = { x: (tip.x - end.x) / height, y: (tip.y - end.y) / height }; // points up the letter
+
+    // the "l" runs off the cover; shrink toward its visible part
+    let foot = end;
+    const middle = mix(quad[0], quad[2], 0.5);
+    quad.forEach((a, i) => {
+        const b = quad[(i + 1) % quad.length];
+        const inside = Math.sign(cross(a, b, middle));
+        const [st, sf] = [cross(a, b, tip), cross(a, b, foot)];
+        if (Math.sign(sf) !== inside && Math.sign(st) === inside) foot = mix(tip, foot, st / (st - sf));
+    });
+
+    return {
+        center: mix(tip, end, 0.5),
+        anchor: mix(tip, foot, 0.5),
+        height,
+        width: Math.hypot(sideR.x - sideL.x, sideR.y - sideL.y) * 0.72,
+        dir,
+        angle: Math.atan2(dir.x, -dir.y),
+        quad,
+    };
 }
 
 function start() {
@@ -202,7 +267,36 @@ function start() {
     let pinLength = 0;
     let request = 0;
 
-    const heroTop = (s) => view.heroTop - s;
+    const heroTop = () => view.heroTop; // the hero is a fixed layer while the pen plays
+
+    /* Moves the sketchbook (cover layer and first page together) for scroll position s. */
+    function setBox(b) {
+        // the box is centred on (cx, cy); the transform turns it about its centre
+        Object.assign(book.style, {
+            left: `${(b.cx - b.w / 2).toFixed(1)}px`, top: `${(b.cy - b.h / 2).toFixed(1)}px`,
+            width: `${b.w.toFixed(1)}px`, height: `${b.h.toFixed(1)}px`, aspectRatio: "auto",
+        });
+    }
+
+    function scene(s) {
+        const { iso, front, full } = view.poses;
+        const turn = easeInOut(clamp(s / view.turnEnd));
+        const zoom = easeInOut(clamp((s - view.zoomStart) / (view.zoomEnd - view.zoomStart)));
+        const pose = s < view.turnEnd ? mixPose(iso, front, turn) : mixPose(front, full, zoom);
+        const transform = poseTransform(pose);
+        setBox(mixPose(view.isoBox, view.pageBox, turn));
+        book.style.transform = transform;
+        page.style.transform = transform;
+        // the page is under the cover; it only takes over once the book is page-sized
+        page.style.visibility = s < view.turnEnd ? "hidden" : "";
+        bookShadow.style.opacity = String(1 - clamp((turn - 0.7) / 0.3));
+        const flip = easeInOut(clamp((s - view.flipStart) / (view.flipEnd - view.flipStart)));
+        hero.style.setProperty("--hero-flip", `${(flip * 180).toFixed(2)}deg`);
+        rings.style.opacity = String(1 - clamp(zoom / 0.4));
+        if (pageHoles) pageHoles.style.opacity = rings.style.opacity;
+        hero.style.visibility = s >= view.zoomEnd ? "hidden" : "";
+        document.documentElement.classList.toggle("pen-l-hidden", s > view.morphStart);
+    }
     const sectionTop = (s) => Math.min(Math.max(0, view.pinTop - s), view.pinTop + pinLength - s);
     const headingBox = (word, s) => ({ ...word.target, y: word.target.y + sectionTop(s) });
     const center = (box, word) => ({ x: box.x + box.w / 2, y: box.y + box.w / word.ratio / 2 });
@@ -243,12 +337,25 @@ function start() {
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
         spacer.style.height = "0px";
+        // the hero's own book box, straight from the CSS (centred on left/top by its transform)
+        for (const prop of BOX_PROPS) book.style[prop] = "";
+        const isoBox = { w: book.offsetWidth, h: book.offsetHeight, cx: book.offsetLeft, cy: book.offsetTop };
+        const pageBox = { w, h, cx: w / 2, cy: h / 2 };
+        const poses = bookPoses(w, h, isoBox);
+        // measure the headings and the "l" with the book facing you, cover closed:
+        // that is where the pen meets them
+        const front = poseTransform(poses.front);
+        setBox(pageBox);
+        book.style.transform = front;
+        page.style.transform = front;
+        hero.style.setProperty("--hero-flip", "0deg");
+        hero.style.visibility = "";
         const heroRect = hero.getBoundingClientRect();
-        const top = section.getBoundingClientRect().top;
+        const top = pin.getBoundingClientRect().top; // the page's untransformed top
         const penLength = clamp(h * 0.24, 150, 240);
         view = {
-            w, h, penLength, penWidth: penLength * 0.056,
-            heroTop: heroRect.top + window.scrollY, heroLeft: heroRect.left, heroHeight: heroRect.height,
+            w, h, penLength, penWidth: penLength * 0.056, poses, isoBox, pageBox,
+            heroTop: heroRect.top, heroLeft: heroRect.left,
             pinTop: pin.getBoundingClientRect().top + window.scrollY,
         };
         for (const word of words) {
@@ -265,15 +372,23 @@ function start() {
         stages = [];
         const add = (from, length, f) => (stages.push({ from, to: from + length, f }), from + length);
 
-        let at = add(0, 0.32 * view.heroHeight, (t, s) => ({ ...letterTip(easeInOut(t), s), base: HERO_TILT, morph: easeInOut(t), clip: true }));
+        // the book turns from isometric to facing you; the pen is not out yet
+        let at = add(0, 0.5 * h, (t, s) => ({ ...letterTip(0, s), base: letter.angle, morph: 0, alpha: 0 }));
+        view.turnEnd = at;
+        view.morphStart = at;
 
-        at = add(at, view.pinTop + 0.06 * h - at, (t, s) => {
+        at = add(at, 0.3 * h, (t, s) => ({ ...letterTip(easeInOut(t), s), base: letter.angle, morph: easeInOut(t), clip: true }));
+
+        // the cover flips up over the spiral while the pen travels to the first heading
+        view.flipStart = at;
+        view.flipEnd = at + 0.6 * h;
+        at = add(at, 0.9 * h, (t, s) => {
             const [a, b, e] = [letterTip(1, s), onMid(words[0], words[0].first), easeInOut(t)];
             const c = { x: (a.x + b.x) / 2 + 0.1 * w, y: Math.min(a.y, b.y) - 0.18 * h };
             return {
                 x: (1 - e) * (1 - e) * a.x + 2 * (1 - e) * e * c.x + e * e * b.x,
                 y: (1 - e) * (1 - e) * a.y + 2 * (1 - e) * e * c.y + e * e * b.y,
-                base: lerpAngle(HERO_TILT, POSTURE, easeSine(t)),
+                base: lerpAngle(letter.angle, POSTURE, easeSine(t)),
                 follow: 0.85 * arc(t),
                 lift: 1 - easeSine(clamp((t - 0.8) / 0.2)),
             };
@@ -314,7 +429,11 @@ function start() {
             };
         });
 
-        pinLength = Math.max(last.floatEnd, view.end) - view.pinTop + PAUSE_AFTER * h;
+        // then the page zooms in to fill the screen, and the right column draws itself in
+        view.zoomStart = Math.max(last.floatEnd, view.end) + 0.05 * h;
+        view.zoomEnd = view.zoomStart + 0.5 * h;
+        view.revealAt = view.zoomEnd;
+        pinLength = view.zoomEnd - view.pinTop + PAUSE_AFTER * h;
         spacer.style.height = `${pinLength}px`;
     }
 
@@ -329,7 +448,9 @@ function start() {
     function render() {
         request = 0;
         const s = Math.max(0, window.scrollY);
+        document.documentElement.classList.toggle("pen-revealed", s >= view.revealAt);
         if (s >= view.pinTop + pinLength) return finish(s);
+        scene(s);
 
         for (const word of words) {
             writeWord(word, (s - word.writeStart) / (word.writeEnd - word.writeStart), true);
@@ -358,7 +479,8 @@ function start() {
         if (pose.clip) {
             ctx.save();
             ctx.beginPath();
-            ctx.rect(view.heroLeft, heroTop(s), view.w, view.heroHeight);
+            letter.quad.forEach((p, i) => ctx[i ? "lineTo" : "moveTo"](view.heroLeft + p.x, heroTop(s) + p.y));
+            ctx.closePath();
             ctx.clip();
         }
         drawPen(ctx, pose, lerp(letter.height, view.penLength, pose.morph), lerp(letter.width, view.penWidth, pose.morph));
@@ -366,8 +488,9 @@ function start() {
     }
 
     /*
-     * Once the section un-pins, the animation is over for good: tear it down and drop the
-     * pin. The page above shrinks by pinLength, so scroll by the same amount to stay put.
+     * Once the section un-pins, the animation is over for good: tear it down, drop the pin and
+     * put the hero back above the page as the normal sketchbook. Scroll so the About section
+     * stays where it was on screen.
      */
     function finish(s) {
         done = true;
@@ -380,8 +503,17 @@ function start() {
         canvas.remove();
         floatLayer.remove();
         spacer.style.height = "";
-        document.documentElement.classList.remove("has-pen");
-        window.scrollTo({ top: s - pinLength, behavior: "instant" });
+        for (const prop of BOX_PROPS) book.style[prop] = "";
+        page.style.transform = "";
+        page.style.visibility = "";
+        bookShadow.style.opacity = "";
+        rings.style.opacity = "";
+        if (pageHoles) pageHoles.style.opacity = "";
+        hero.style.visibility = "";
+        hero.style.removeProperty("--hero-flip");
+        document.documentElement.classList.remove("has-pen", "pen-l-hidden");
+        const pageTop = pin.getBoundingClientRect().top + window.scrollY;
+        window.scrollTo({ top: pageTop + (s - view.pinTop - pinLength), behavior: "instant" });
     }
 
     let done = false;
@@ -401,7 +533,7 @@ function start() {
     render();
 }
 
-const ready = hero && pin && section && spacer && canvas && floatLayer && headings.length;
+const ready = hero && pin && section && page && spacer && book && bookShadow && rings && canvas && floatLayer && headings.length;
 if (ready && hasPlayed()) {
     headings.forEach(writeHeading);
     canvas.remove();

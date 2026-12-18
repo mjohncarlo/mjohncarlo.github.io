@@ -28,16 +28,34 @@
     </div>
 
     <section id="hero" class="hero">
-        <h1 class="hero-title">
-            <span class="hero-greeting">Hi i'm</span>
-            <span class="hero-name">car<span class="l-slot">l</span>o</span>
-        </h1>
-        <p class="hero-text">
-            I enjoy exploring technology, turning ideas into reality, and learning something new with every project.
-        </p>
+        <!-- Kraft spiral sketchbook lying on the desk in 3D; the title is written on its cover -->
+        <div class="hero-book">
+            <div class="hero-book-shadow" aria-hidden="true"></div>
+            <div class="hero-book-edge hero-book-edge-bottom" aria-hidden="true"></div>
+            <div class="hero-book-edge hero-book-edge-right" aria-hidden="true"></div>
+            <div class="hero-page-holes" aria-hidden="true"></div>
+            <div class="hero-cover">
+                <div class="hero-holes" aria-hidden="true"></div>
+                <h1 class="hero-title">
+                    <span class="hero-greeting">Hi i'm</span>
+                    <span class="hero-name">car<span class="l-slot">l</span>o</span>
+                </h1>
+                <p class="hero-text">
+                    I enjoy exploring technology, turning ideas into reality, and learning something new with every project.
+                </p>
+            </div>
+            <div class="hero-rings" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span><span></span>
+            </div>
+        </div>
     </section>
 
     <div class="pen-pin">
+    <!-- During the pen animation this is the sketchbook's first page; afterwards a plain wrapper -->
+    <div class="pen-page">
     <div class="container py-5 portfolio-section">
         <div class="row">
             <div class="col-12 col-lg-4 profile-card text-center">
@@ -68,20 +86,17 @@
                     </li>
                 </ul>
 
-                <div class="d-flex flex-row flex-wrap justify-content-center gap-3">
-                    <a href="https://github.com/mjohncarlo" class="text-decoration-none">
-                        <i class="bi bi-github"></i>
-                        GitHub
+                <div class="profile-social">
+                    <a href="https://github.com/mjohncarlo" aria-label="GitHub" title="GitHub">
+                        <i class="bi bi-github" aria-hidden="true"></i>
                     </a>
 
-                    <a href="https://www.linkedin.com/in/mjohncarlo/" class="text-decoration-none">
-                        <i class="bi bi-linkedin"></i>
-                        LinkedIn
+                    <a href="https://www.linkedin.com/in/mjohncarlo/" aria-label="LinkedIn" title="LinkedIn">
+                        <i class="bi bi-linkedin" aria-hidden="true"></i>
                     </a>
 
-                    <a href="https://www.instagram.com/1crlo_/" class="text-decoration-none">
-                        <i class="bi bi-instagram"></i>
-                        Instagram
+                    <a href="https://www.instagram.com/1crlo_/" aria-label="Instagram" title="Instagram">
+                        <i class="bi bi-instagram" aria-hidden="true"></i>
                     </a>
                 </div>
 
@@ -187,6 +202,7 @@
             </div>
         </div>
     </div>
+    </div>
 
         <div class="pen-pin-spacer" aria-hidden="true"></div>
     </div>
@@ -210,6 +226,8 @@
             </div>
         </div>
     </div>
+
+    <div class="torn-edge" aria-hidden="true"></div>
 
     <div id="contact" class="container contact-section">
         <section class="chat-section">
@@ -255,6 +273,7 @@
     <script type="module" src="assets/js/pen/pen-animation.js"></script>
     <script type="module" src="assets/js/project-gallery.js"></script>
     <script type="module" src="assets/js/contact-chat.js"></script>
+    <script type="module" src="assets/js/torn-edge.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
         integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous">
         </script>

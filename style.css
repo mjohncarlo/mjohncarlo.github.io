@@ -3,14 +3,159 @@
         --hero-ink: #212529;
         --hero-text: #495057;
 
+        --hero-kraft: #c9a57c;
+        /* sketchbook size; everything on and around the book is sized from it (cqw) */
+        --book-w: min(65.6vw, 105vh);
+
         position: relative;
         height: 100vh;
         min-height: 32rem;
         overflow: hidden;
-        background-color: var(--hero-paper);
+        background: radial-gradient(ellipse at 45% 60%, #f1f3f5, #dee2e6 75%);
         color: var(--hero-ink);
         font-family: "Covered By Your Grace", "Comic Sans MS", cursive;
         scroll-snap-align: start;
+    }
+
+    /* Kraft spiral sketchbook lying flat on the desk, seen at an isometric angle */
+    .hero-book {
+        position: absolute;
+        top: 56.25%;
+        left: 45.3%;
+        width: var(--book-w);
+        aspect-ratio: 3 / 2;
+        container-type: inline-size;
+        transform-style: preserve-3d;
+        transform: translate(-50%, -50%) perspective(calc(var(--book-w) * 3.1)) rotateX(52deg) rotateZ(26deg);
+    }
+
+    .hero-book-shadow {
+        position: absolute;
+        inset: 1.2cqw;
+        border-radius: 1.4cqw;
+        background: rgba(33, 37, 41, 0.35);
+        filter: blur(2.9cqw);
+        transform: translate(3.6cqw, 3.6cqw) translateZ(-4.05cqw); /* on the desk, under the page block */
+    }
+
+    /* page block: thickness of the book along its front and right side */
+    .hero-book-edge {
+        position: absolute;
+        transform-origin: 0 0;
+    }
+
+    .hero-book-edge-bottom {
+        top: 100%;
+        left: 0;
+        width: 100%;
+        height: 4.05cqw;
+        background: repeating-linear-gradient(#fbfaf7 0 2px, #d8d2c6 2px 3px);
+        transform: rotateX(-90deg); /* the block hangs below the cover */
+    }
+
+    .hero-book-edge-right {
+        top: 0;
+        left: 100%;
+        width: 4.05cqw;
+        height: 100%;
+        background: repeating-linear-gradient(to right, #fbfaf7 0 2px, #cfc8ba 2px 3px);
+        transform: rotateY(90deg);
+    }
+
+    .hero-cover {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        border-radius: 1.2cqw;
+        background:
+            radial-gradient(rgba(90, 60, 30, 0.16) 1px, transparent 1.6px) 0 0 / 7px 7px,
+            radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1.6px) 3px 4px / 11px 11px,
+            linear-gradient(160deg, #d6b48d, #c19b71);
+        background-color: var(--hero-kraft);
+        box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08), inset 0 -40px 80px rgba(80, 50, 20, 0.12);
+        transform: translateZ(2px);
+    }
+
+    /* punched holes along the top of the cover, one under each ring */
+    .hero-holes {
+        position: absolute;
+        top: 1.43cqw;
+        right: 4.76cqw;
+        left: 4.76cqw;
+        height: 1.2cqw;
+        background: radial-gradient(circle, #5c4630 0 0.6cqw, transparent calc(0.6cqw + 0.5px)) 0 0 / calc(100% / 26) 100% repeat-x;
+    }
+
+    /*
+     * The same holes punched through the first page, under the cover. Only shown while the pen
+     * plays: the book box is then exactly the page's box, so they land on the About page once
+     * the cover flips up.
+     */
+    .hero-page-holes {
+        display: none;
+        position: absolute;
+        top: 1.43cqw;
+        right: 4.76cqw;
+        left: 4.76cqw;
+        height: 1.2cqw;
+        background: radial-gradient(circle, #c4c9ce 0 0.36cqw, #8f969d 0.56cqw, transparent calc(0.6cqw + 0.5px)) 0 0 / calc(100% / 26) 100% repeat-x;
+        transform: translateZ(1px);
+    }
+
+    .has-pen .hero-page-holes {
+        display: block;
+    }
+
+    /* spiral rings: each loop stands across the top edge, through a hole and around the pages */
+    .hero-rings {
+        position: absolute;
+        top: -2.62cqw;
+        right: 4.76cqw;
+        left: 4.76cqw;
+        height: 5.24cqw;
+        display: flex;
+        justify-content: space-around;
+        transform-style: preserve-3d;
+    }
+
+    .hero-rings span {
+        position: relative;
+        width: 1.67cqw;
+        height: 100%;
+        transform-style: preserve-3d;
+    }
+
+    /* the loop itself, standing across the top edge (perpendicular to the spine) */
+    .hero-rings span::before {
+        content: "";
+        display: block;
+        box-sizing: border-box;
+        width: 4.76cqw;
+        height: 100%;
+        margin-left: -1.55cqw;
+        border: 0.48cqw solid #5f666d;
+        border-radius: 1.43cqw;
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+        transform: translateZ(-2.02cqw) rotateY(90deg);
+    }
+
+    /*
+     * The loop's top run: the wire lying on the paper, from over the edge down into its hole.
+     * It faces the viewer, so the loop reads as round wire from any angle (a plane seen edge-on
+     * would vanish), and every ring looks the same across the spine.
+     */
+    .hero-rings span::after {
+        content: "";
+        position: absolute;
+        top: 0.9cqw;
+        left: 50%;
+        width: 0.5cqw;
+        height: 3.8cqw;
+        margin-left: -0.25cqw;
+        border-radius: 0.25cqw;
+        background: linear-gradient(to right, #2b2f33, #7d848b 30%, #e3e6e9 48%, #8d949b 62%, #3a3f44);
+        box-shadow: 0.18cqw 0.22cqw 0.28cqw rgba(33, 37, 41, 0.3);
+        transform: translateZ(0.3cqw);
     }
 
     .hero-title {
@@ -27,49 +172,48 @@
     }
 
     .hero-greeting {
-        top: 10vh;
-        left: 5.6vw;
-        font-size: clamp(3.5rem, 9.4vw, 8rem);
+        top: 7.14cqw;
+        left: 6.67cqw;
+        font-size: 11.43cqw;
         transform: rotate(-4deg);
     }
 
     .hero-name {
         bottom: -0.23em;
-        left: -0.05em;
-        font-size: min(50vw, 80vh);
+        left: 2.86cqw;
+        font-size: 42.86cqw;
         letter-spacing: -0.02em;
         transform: rotate(-3deg);
     }
 
+    /* written on the cover, top right, sized from the book like the title */
     .hero-text {
-        z-index: 1;
-        top: 12vh;
-        right: 6.25vw;
-        width: clamp(16rem, 26.5vw, 24rem);
+        top: 7.8cqw;
+        right: 6.4cqw;
+        width: 30cqw;
         margin: 0;
-        color: var(--hero-text);
-        font-size: clamp(1.2rem, 2.35vw, 2rem);
+        color: #3d3127; /* dark brown: readable on the kraft cover */
+        font-size: 2.45cqw;
         line-height: 1.3;
         text-align: right;
         transform: rotate(2deg);
     }
 
     @media (max-width: 767.98px) {
-        .hero-greeting {
-            top: 8vh;
-            left: 1.25rem;
-            font-size: 18vw;
+        .hero {
+            --book-w: min(80vw, 70vh);
         }
 
-        .hero-name {
-            font-size: min(72vw, 60vh);
+        .hero-book {
+            top: 64%;
+            left: 50%;
         }
 
+        /* the book is small on phones: larger text, a little wider */
         .hero-text {
-            top: calc(8vh + 24vw);
-            right: 1.25rem;
-            width: min(75vw, 20rem);
-            font-size: clamp(1.2rem, 5.5vw, 1.5rem);
+            right: 5cqw;
+            width: 38cqw;
+            font-size: 3.4cqw;
         }
     }
 
@@ -87,11 +231,14 @@
     .profile-details {
         display: flex;
         flex-direction: column;
-        align-items: center;
-        gap: 0.5rem;
-        margin: 0 0 1.5rem;
+        align-items: flex-start;
+        gap: 0.75rem;
+        width: fit-content;
+        max-width: 100%;
+        margin: 0 auto 1.75rem;
         padding: 0;
         list-style: none;
+        text-align: left;
         font-size: 0.95rem;
         color: #5c636a;
     }
@@ -99,13 +246,31 @@
     .profile-details li {
         display: flex;
         align-items: center;
-        gap: 0.5rem;
+        gap: 0.75rem;
         max-width: 100%;
     }
 
     .profile-details i {
         flex-shrink: 0;
+        width: 1.25rem;
+        text-align: center;
         color: #000;
+    }
+
+    .profile-social {
+        display: flex;
+        justify-content: center;
+        gap: 0.5rem;
+    }
+
+    .profile-social a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2.75rem;
+        height: 2.75rem;
+        font-size: 1.5rem;
+        line-height: 1;
     }
 
     .profile-details span {
@@ -250,6 +415,11 @@
         scroll-snap-align: start;
     }
 
+    /* the first page sits under the spiral binding: keep its content clear of the rings */
+    .pen-page > .portfolio-section {
+        padding-top: max(3rem, 5vw) !important;
+    }
+
     .projects-section {
         position: relative;
         min-height: 100vh;
@@ -270,6 +440,46 @@
         max-width: 112rem;
         margin-inline: auto;
         margin-bottom: 0 !important;
+    }
+
+    /* Torn paper edge between Projects and Contact (drawn by assets/js/torn-edge.js) */
+    .torn-edge {
+        position: relative;
+        /* 3.5rem of grey space between the projects gallery and the torn edge */
+        --torn-gap: 3.5rem;
+        height: calc(96px + var(--torn-gap));
+        margin-top: -1px;
+        background: linear-gradient(#f8f9fa 0 calc(var(--torn-gap) + 1px), transparent 0);
+    }
+
+    .torn-edge svg {
+        position: absolute;
+        top: var(--torn-gap);
+        right: 0;
+        bottom: 0;
+        left: 0;
+        display: block;
+        width: 100%;
+        height: 96px;
+        overflow: visible;
+    }
+
+    .torn-edge .ln {
+        stroke-dasharray: 1;
+        stroke-dashoffset: 1;
+        transition: stroke-dashoffset 1.8s cubic-bezier(.6, 0, .2, 1);
+    }
+
+    .torn-edge .fd {
+        opacity: 0;
+        transition: opacity .6s ease .5s;
+    }
+
+    .torn-edge.on .ln { stroke-dashoffset: 0; }
+    .torn-edge.on .fd { opacity: 1; }
+
+    @media (prefers-reduced-motion: reduce) {
+        .torn-edge .ln, .torn-edge .fd { transition: none; }
     }
 
     .contact-section {
@@ -490,14 +700,45 @@
         scroll-snap-type: none;
     }
 
-    .has-pen .l-slot {
+    /* the real "l" hides once the pen starts growing out of it */
+    .pen-l-hidden .l-slot {
         color: transparent;
     }
 
-    .has-pen .pen-pin > .portfolio-section {
+    /*
+     * Sketchbook to page: while the pen plays, the hero's book is a fixed layer (cover, rings,
+     * page edges) above the pinned About page, which is the book's first page. The pen script
+     * gives both the same 3D transform: isometric, then facing you, then zoomed in to full size.
+     */
+    .has-pen .hero {
+        position: fixed;
+        inset: 0;
+        z-index: 1020;
+        height: auto;
+        min-height: 0;
+        background: none;
+        pointer-events: none;
+    }
+
+    /* the book starts exactly as the hero shows it; the pen script then resizes and turns it */
+    .has-pen .hero-cover {
+        transform-origin: 50% 0;
+        backface-visibility: hidden;
+        transform: translateZ(2px) rotateX(var(--hero-flip, 0deg));
+    }
+
+    .has-pen .pen-pin {
+        background: radial-gradient(ellipse at 45% 60%, #f1f3f5, #dee2e6 75%) fixed;
+    }
+
+    .has-pen .pen-page {
         position: sticky;
         top: 0;
+        height: 100vh;
+        overflow: hidden;
         background-color: #fff;
+        box-shadow: 2.8vw 3.2vw 4.5vw rgba(33, 37, 41, 0.3);
+        transform-origin: 50% 50%;
     }
 
     .pen-canvas,
@@ -543,6 +784,66 @@
         stroke-width: 6.5;
         stroke-linecap: round;
         stroke-linejoin: round;
+    }
+
+    /* Sketch to ink: right column stays hidden while the pen writes, then draws itself in. */
+    .has-pen:not(.pen-revealed) .pen-pin :is(.section-intro, .skill-card, .tools-card, .timeline-card) {
+        opacity: 0;
+    }
+
+    .pen-revealed .pen-pin .section-intro {
+        animation: pen-ink-wipe 0.8s ease-out var(--pen-delay, 0s) both;
+    }
+
+    .pen-revealed .pen-pin :is(.skill-card, .tools-card, .timeline-card) {
+        animation: pen-sketch 1.3s ease var(--pen-delay, 0s) both;
+    }
+
+    .pen-revealed .pen-pin :is(.skill-card, .tools-card, .timeline-card) > * {
+        animation: pen-ink-fade 0.5s ease calc(var(--pen-delay, 0s) + 0.8s) both;
+    }
+
+    .pen-pin section:nth-of-type(1) .col-md-6:nth-child(1) .skill-card { --pen-delay: 0.1s; }
+    .pen-pin section:nth-of-type(1) .col-md-6:nth-child(2) .skill-card { --pen-delay: 0.25s; }
+    .pen-pin section:nth-of-type(2) .section-intro { --pen-delay: 0.3s; }
+    .pen-pin .tools-card { --pen-delay: 0.45s; }
+    .pen-pin .timeline-card { --pen-delay: 0.65s; }
+
+    @keyframes pen-ink-wipe {
+        from { clip-path: inset(-10px 100% -10px -10px); }
+        to { clip-path: inset(-10px -10px -10px -10px); }
+    }
+
+    @keyframes pen-ink-fade {
+        from { opacity: 0; }
+    }
+
+    @keyframes pen-sketch {
+        0% {
+            opacity: 0;
+            background-color: rgba(255, 255, 255, 0);
+            box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+            outline: 1.5px dashed #212529;
+            outline-offset: 10px;
+        }
+        20% { opacity: 1; }
+        60% {
+            background-color: rgba(255, 255, 255, 0);
+            box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+            outline: 1.5px dashed #212529;
+            outline-offset: 0;
+        }
+        100% {
+            outline: 1.5px dashed rgba(33, 37, 41, 0);
+            outline-offset: 0;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .pen-revealed .pen-pin :is(.section-intro, .skill-card, .tools-card, .timeline-card),
+        .pen-revealed .pen-pin :is(.skill-card, .tools-card, .timeline-card) > * {
+            animation: none;
+        }
     }
 
     .statement {
