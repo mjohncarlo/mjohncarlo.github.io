@@ -32,9 +32,12 @@ const page = pin?.querySelector(".pen-page"); // the sketchbook's first page whi
 const spacer = pin?.querySelector(".pen-pin-spacer");
 const book = hero?.querySelector(".hero-book");
 const bookShadow = hero?.querySelector(".hero-book-shadow");
-const rings = hero?.querySelector(".hero-rings");
-const pageHoles = hero?.querySelector(".hero-page-holes");
-const BOX_PROPS = ["left", "top", "width", "height", "aspectRatio", "transform"];
+const BOX_PROPS = ["left", "top", "width", "height", "aspectRatio", "transform", "transformOrigin"];
+/*
+ * How far the hard cover overhangs the page block on each side, as a fraction of the book's
+ * width (style.css: the page block edges are set in 0.48cqw, 0.71cqw on the right).
+ */
+const OVERHANG = { left: 0.0048, right: 0.0071, top: 0.0048, bottom: 0.0048 };
 const canvas = document.querySelector(".pen-canvas");
 const floatLayer = document.querySelector(".pen-float");
 const headings = [...document.querySelectorAll("[data-pen-text]")];
@@ -162,8 +165,35 @@ function writeWord(word, p, draw = false) {
     return point;
 }
 
+/*
+ * The Blender frames start as a dark ink "l". The title on the cover may be another colour
+ * (white on the charcoal cover), so the early frames are tinted toward the title's colour,
+ * fading out as the letter becomes the pen.
+ */
+// morph progress over which the tint fades: the frames go from dark ink (0) through grey (~0.33)
+// to the white pen (~0.55), so hold the tint until they are light, then let them show through
+const TINT_FADE = [0.4, 0.6];
+let inkColor = "#212529";
+const tintCanvas = document.createElement("canvas");
+function tinted(image, amount) {
+    if (amount <= 0) return image;
+    const [w, h] = [image.naturalWidth, image.naturalHeight];
+    if (tintCanvas.width !== w || tintCanvas.height !== h) Object.assign(tintCanvas, { width: w, height: h });
+    const t = tintCanvas.getContext("2d");
+    t.globalCompositeOperation = "source-over";
+    t.globalAlpha = 1;
+    t.clearRect(0, 0, w, h);
+    t.drawImage(image, 0, 0);
+    Object.assign(t, { globalCompositeOperation: "source-atop", globalAlpha: amount, fillStyle: inkColor });
+    t.fillRect(0, 0, w, h);
+    tintCanvas.naturalWidth = w; // drawn like the frame images
+    tintCanvas.naturalHeight = h;
+    return tintCanvas;
+}
+
 function drawPen(ctx, pose, length, width) {
-    const image = pose.morph < 1 ? nearestFrame(Math.round(pose.morph * (FRAME_COUNT - 1))) : sprite.naturalWidth ? sprite : null;
+    const frame = pose.morph < 1 ? nearestFrame(Math.round(pose.morph * (FRAME_COUNT - 1))) : sprite.naturalWidth ? sprite : null;
+    const image = frame && pose.morph < 1 ? tinted(frame, 1 - clamp((pose.morph - TINT_FADE[0]) / (TINT_FADE[1] - TINT_FADE[0]))) : frame;
     ctx.save();
     ctx.globalAlpha = pose.alpha;
     ctx.translate(pose.x, pose.y);
@@ -180,7 +210,7 @@ function drawPen(ctx, pose, length, width) {
         ctx.drawImage(image, -w / 2, -h * (1 - FRAME_MARGIN), w, h);
     } else {
         // stand-in until the images load
-        Object.assign(ctx, { fillStyle: pose.morph < 0.5 ? "#212529" : "#f1f3f5", strokeStyle: "rgba(33, 37, 41, 0.2)" });
+        Object.assign(ctx, { fillStyle: pose.morph < 0.5 ? inkColor : "#f1f3f5", strokeStyle: "rgba(33, 37, 41, 0.2)" });
         ctx.beginPath();
         ctx.roundRect(-width / 2, -length, width, length, width / 2);
         ctx.fill();
@@ -259,6 +289,7 @@ function measureLetter() {
 }
 
 function start() {
+    inkColor = getComputedStyle(hero.querySelector(".hero-name")).color || inkColor;
     const ctx = canvas.getContext("2d");
     const words = headings.map(setupWord);
     let view = {};
@@ -271,10 +302,11 @@ function start() {
 
     /* Moves the sketchbook (cover layer and first page together) for scroll position s. */
     function setBox(b) {
-        // the box is centred on (cx, cy); the transform turns it about its centre
+        // the box is centred on (cx, cy); the transform turns it about (ox, oy) from that centre
         Object.assign(book.style, {
             left: `${(b.cx - b.w / 2).toFixed(1)}px`, top: `${(b.cy - b.h / 2).toFixed(1)}px`,
             width: `${b.w.toFixed(1)}px`, height: `${b.h.toFixed(1)}px`, aspectRatio: "auto",
+            transformOrigin: `${(b.w / 2 + b.ox).toFixed(1)}px ${(b.h / 2 + b.oy).toFixed(1)}px`,
         });
     }
 
@@ -292,8 +324,6 @@ function start() {
         bookShadow.style.opacity = String(1 - clamp((turn - 0.7) / 0.3));
         const flip = easeInOut(clamp((s - view.flipStart) / (view.flipEnd - view.flipStart)));
         hero.style.setProperty("--hero-flip", `${(flip * 180).toFixed(2)}deg`);
-        rings.style.opacity = String(1 - clamp(zoom / 0.4));
-        if (pageHoles) pageHoles.style.opacity = rings.style.opacity;
         hero.style.visibility = s >= view.zoomEnd ? "hidden" : "";
         document.documentElement.classList.toggle("pen-l-hidden", s > view.morphStart);
     }
@@ -339,8 +369,16 @@ function start() {
         spacer.style.height = "0px";
         // the hero's own book box, straight from the CSS (centred on left/top by its transform)
         for (const prop of BOX_PROPS) book.style[prop] = "";
-        const isoBox = { w: book.offsetWidth, h: book.offsetHeight, cx: book.offsetLeft, cy: book.offsetTop };
-        const pageBox = { w, h, cx: w / 2, cy: h / 2 };
+        const isoBox = { w: book.offsetWidth, h: book.offsetHeight, cx: book.offsetLeft, cy: book.offsetTop, ox: 0, oy: 0 };
+        // facing you, the first page is the page block: the book (cover) is that much larger, by
+        // its overhang, and turns about the page's centre so the two stay together
+        const bookW = w / (1 - OVERHANG.left - OVERHANG.right);
+        const bookH = h + (OVERHANG.top + OVERHANG.bottom) * bookW;
+        const [bookLeft, bookTop] = [-OVERHANG.left * bookW, -OVERHANG.top * bookW];
+        const pageBox = {
+            w: bookW, h: bookH, cx: bookLeft + bookW / 2, cy: bookTop + bookH / 2,
+            ox: w / 2 - (bookLeft + bookW / 2), oy: h / 2 - (bookTop + bookH / 2),
+        };
         const poses = bookPoses(w, h, isoBox);
         // measure the headings and the "l" with the book facing you, cover closed:
         // that is where the pen meets them
@@ -489,7 +527,7 @@ function start() {
 
     /*
      * Once the section un-pins, the animation is over for good: tear it down, drop the pin and
-     * put the hero back above the page as the normal sketchbook. Scroll so the About section
+     * remove the hero, so the page starts at About. Scroll so the About section
      * stays where it was on screen.
      */
     function finish(s) {
@@ -507,11 +545,10 @@ function start() {
         page.style.transform = "";
         page.style.visibility = "";
         bookShadow.style.opacity = "";
-        rings.style.opacity = "";
-        if (pageHoles) pageHoles.style.opacity = "";
         hero.style.visibility = "";
         hero.style.removeProperty("--hero-flip");
         document.documentElement.classList.remove("has-pen", "pen-l-hidden");
+        document.documentElement.classList.add("hero-gone"); // no hero from here on: the page starts at About
         const pageTop = pin.getBoundingClientRect().top + window.scrollY;
         window.scrollTo({ top: pageTop + (s - view.pinTop - pinLength), behavior: "instant" });
     }
@@ -533,8 +570,9 @@ function start() {
     render();
 }
 
-const ready = hero && pin && section && page && spacer && book && bookShadow && rings && canvas && floatLayer && headings.length;
+const ready = hero && pin && section && page && spacer && book && bookShadow && canvas && floatLayer && headings.length;
 if (ready && hasPlayed()) {
+    document.documentElement.classList.add("hero-gone");
     headings.forEach(writeHeading);
     canvas.remove();
     floatLayer.remove();

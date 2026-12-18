@@ -3,7 +3,7 @@
         --hero-ink: #212529;
         --hero-text: #495057;
 
-        --hero-kraft: #c9a57c;
+        --hero-charcoal: #2a2f34;
         /* sketchbook size; everything on and around the book is sized from it (cqw) */
         --book-w: min(65.6vw, 105vh);
 
@@ -17,7 +17,7 @@
         scroll-snap-align: start;
     }
 
-    /* Kraft spiral sketchbook lying flat on the desk, seen at an isometric angle */
+    /* Charcoal hardbound sketchbook lying flat on the desk, seen at an isometric angle */
     .hero-book {
         position: absolute;
         top: 56.25%;
@@ -38,28 +38,83 @@
         transform: translate(3.6cqw, 3.6cqw) translateZ(-4.05cqw); /* on the desk, under the page block */
     }
 
-    /* page block: thickness of the book along its front and right side */
+    /*
+     * Thickness of the book along its front and right side: the hard cover board on top, then
+     * the page block under it, set in a little (the board overhangs the pages). Faces turned
+     * away from the camera are not drawn, as on a real book.
+     */
     .hero-book-edge {
         position: absolute;
         transform-origin: 0 0;
+        backface-visibility: hidden;
     }
 
+    /*
+     * Page lines: a soft wave rather than hard 1px stripes, which shimmer (moiré) once tilted.
+     */
     .hero-book-edge-bottom {
-        top: 100%;
-        left: 0;
-        width: 100%;
-        height: 4.05cqw;
-        background: repeating-linear-gradient(#fbfaf7 0 2px, #d8d2c6 2px 3px);
-        transform: rotateX(-90deg); /* the block hangs below the cover */
+        top: calc(100% - 0.48cqw);
+        left: 0.48cqw;
+        width: calc(100% - 1.19cqw);
+        height: 3.57cqw;
+        background: repeating-linear-gradient(#fbfaf7 0, #e4ddcf 1.5px, #fbfaf7 3px);
+        transform: translateZ(-0.48cqw) rotateX(-90deg); /* the block hangs below the board */
     }
 
     .hero-book-edge-right {
-        top: 0;
-        left: 100%;
-        width: 4.05cqw;
-        height: 100%;
-        background: repeating-linear-gradient(to right, #fbfaf7 0 2px, #cfc8ba 2px 3px);
-        transform: rotateY(90deg);
+        top: 0.48cqw;
+        left: calc(100% - 0.71cqw);
+        width: 3.57cqw;
+        height: calc(100% - 0.95cqw);
+        background: repeating-linear-gradient(to right, #fbfaf7 0, #ddd5c5 1.5px, #fbfaf7 3px);
+        transform: translateZ(-0.48cqw) rotateY(90deg);
+    }
+
+    /*
+     * The cover board: a stack of thin layers the cover's own shape, so its thickness follows
+     * the rounded corners. It opens with the cover, and like the cover is hidden once it faces
+     * away. The darker column in each layer is the band where it crosses the board's edge.
+     */
+    .hero-board {
+        position: absolute;
+        inset: 0;
+        transform-style: preserve-3d;
+        transform-origin: 50% 0;
+    }
+
+    .hero-board i {
+        position: absolute;
+        inset: 0;
+        border-radius: 1.2cqw;
+        background:
+            linear-gradient(90deg, transparent calc(100% - 11.42cqw), #0b0c0d calc(100% - 11.42cqw), #0b0c0d calc(100% - 9.52cqw), transparent calc(100% - 9.52cqw)),
+            #202428;
+        backface-visibility: hidden;
+        transform: translateZ(calc(var(--layer) * -0.08cqw));
+    }
+
+    .hero-board i:nth-child(1) { --layer: 0; }
+    .hero-board i:nth-child(2) { --layer: 1; }
+    .hero-board i:nth-child(3) { --layer: 2; }
+    .hero-board i:nth-child(4) { --layer: 3; }
+    .hero-board i:nth-child(5) { --layer: 4; }
+    .hero-board i:nth-child(6) { --layer: 5; }
+    .hero-board i:nth-child(7) { --layer: 6; }
+
+    /*
+     * The elastic band carrying on from the cover down the book's front edge, over the board
+     * and the page block. It belongs to the cover, so it opens with it.
+     */
+    .hero-band-edge {
+        position: absolute;
+        top: 100%;
+        right: 9.52cqw;
+        width: 1.9cqw;
+        height: 4.05cqw;
+        background: linear-gradient(90deg, #08090a, #2f3439 45%, #08090a);
+        transform-origin: 0 0;
+        backface-visibility: hidden;
+        transform: translateZ(2px) rotateX(-90deg);
     }
 
     .hero-cover {
@@ -68,94 +123,31 @@
         overflow: hidden;
         border-radius: 1.2cqw;
         background:
-            radial-gradient(rgba(90, 60, 30, 0.16) 1px, transparent 1.6px) 0 0 / 7px 7px,
-            radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1.6px) 3px 4px / 11px 11px,
-            linear-gradient(160deg, #d6b48d, #c19b71);
-        background-color: var(--hero-kraft);
-        box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08), inset 0 -40px 80px rgba(80, 50, 20, 0.12);
+            radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1.6px) 0 0 / 5px 5px,
+            linear-gradient(150deg, #343a40, #1a1d20);
+        background-color: var(--hero-charcoal);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+        color: #f8f9fa;
         transform: translateZ(2px);
     }
 
-    /* punched holes along the top of the cover, one under each ring */
-    .hero-holes {
+    /* faint pressed border just inside the cover's edge */
+    .hero-cover-border {
         position: absolute;
-        top: 1.43cqw;
-        right: 4.76cqw;
-        left: 4.76cqw;
-        height: 1.2cqw;
-        background: radial-gradient(circle, #5c4630 0 0.6cqw, transparent calc(0.6cqw + 0.5px)) 0 0 / calc(100% / 26) 100% repeat-x;
+        inset: 2.14cqw;
+        border: 1px solid rgba(255, 255, 255, 0.07);
+        border-radius: 0.95cqw;
     }
 
-    /*
-     * The same holes punched through the first page, under the cover. Only shown while the pen
-     * plays: the book box is then exactly the page's box, so they land on the About page once
-     * the cover flips up.
-     */
-    .hero-page-holes {
-        display: none;
+    /* elastic closure band running down the cover, near its right edge */
+    .hero-band {
         position: absolute;
-        top: 1.43cqw;
-        right: 4.76cqw;
-        left: 4.76cqw;
-        height: 1.2cqw;
-        background: radial-gradient(circle, #c4c9ce 0 0.36cqw, #8f969d 0.56cqw, transparent calc(0.6cqw + 0.5px)) 0 0 / calc(100% / 26) 100% repeat-x;
-        transform: translateZ(1px);
-    }
-
-    .has-pen .hero-page-holes {
-        display: block;
-    }
-
-    /* spiral rings: each loop stands across the top edge, through a hole and around the pages */
-    .hero-rings {
-        position: absolute;
-        top: -2.62cqw;
-        right: 4.76cqw;
-        left: 4.76cqw;
-        height: 5.24cqw;
-        display: flex;
-        justify-content: space-around;
-        transform-style: preserve-3d;
-    }
-
-    .hero-rings span {
-        position: relative;
-        width: 1.67cqw;
-        height: 100%;
-        transform-style: preserve-3d;
-    }
-
-    /* the loop itself, standing across the top edge (perpendicular to the spine) */
-    .hero-rings span::before {
-        content: "";
-        display: block;
-        box-sizing: border-box;
-        width: 4.76cqw;
-        height: 100%;
-        margin-left: -1.55cqw;
-        border: 0.48cqw solid #5f666d;
-        border-radius: 1.43cqw;
-        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
-        transform: translateZ(-2.02cqw) rotateY(90deg);
-    }
-
-    /*
-     * The loop's top run: the wire lying on the paper, from over the edge down into its hole.
-     * It faces the viewer, so the loop reads as round wire from any angle (a plane seen edge-on
-     * would vanish), and every ring looks the same across the spine.
-     */
-    .hero-rings span::after {
-        content: "";
-        position: absolute;
-        top: 0.9cqw;
-        left: 50%;
-        width: 0.5cqw;
-        height: 3.8cqw;
-        margin-left: -0.25cqw;
-        border-radius: 0.25cqw;
-        background: linear-gradient(to right, #2b2f33, #7d848b 30%, #e3e6e9 48%, #8d949b 62%, #3a3f44);
-        box-shadow: 0.18cqw 0.22cqw 0.28cqw rgba(33, 37, 41, 0.3);
-        transform: translateZ(0.3cqw);
+        top: 0;
+        right: 9.52cqw;
+        bottom: 0;
+        width: 1.9cqw;
+        background: linear-gradient(90deg, #08090a, #2f3439 45%, #08090a);
+        box-shadow: -2px 0 4px rgba(0, 0, 0, 0.35);
     }
 
     .hero-title {
@@ -172,7 +164,7 @@
     }
 
     .hero-greeting {
-        top: 7.14cqw;
+        top: 6.67cqw;
         left: 6.67cqw;
         font-size: 11.43cqw;
         transform: rotate(-4deg);
@@ -183,17 +175,18 @@
         left: 2.86cqw;
         font-size: 42.86cqw;
         letter-spacing: -0.02em;
+        white-space: nowrap;
         transform: rotate(-3deg);
     }
 
-    /* written on the cover, top right, sized from the book like the title */
+    /* written on the cover, top right (left of the band), sized from the book like the title */
     .hero-text {
-        top: 7.8cqw;
-        right: 6.4cqw;
-        width: 30cqw;
+        top: 7.38cqw;
+        right: 15.71cqw;
+        width: 29.76cqw;
         margin: 0;
-        color: #3d3127; /* dark brown: readable on the kraft cover */
-        font-size: 2.45cqw;
+        color: #dee2e6;
+        font-size: 2.5cqw;
         line-height: 1.3;
         text-align: right;
         transform: rotate(2deg);
@@ -211,10 +204,19 @@
 
         /* the book is small on phones: larger text, a little wider */
         .hero-text {
-            right: 5cqw;
+            right: 14cqw;
             width: 38cqw;
             font-size: 3.4cqw;
         }
+    }
+
+
+    /*
+     * Once the pen animation has played (or when it will not), there is no hero: the page starts
+     * at the About section.
+     */
+    .hero-gone .hero {
+        display: none;
     }
 
     .profile-card {
@@ -415,10 +417,6 @@
         scroll-snap-align: start;
     }
 
-    /* the first page sits under the spiral binding: keep its content clear of the rings */
-    .pen-page > .portfolio-section {
-        padding-top: max(3rem, 5vw) !important;
-    }
 
     .projects-section {
         position: relative;
@@ -706,7 +704,7 @@
     }
 
     /*
-     * Sketchbook to page: while the pen plays, the hero's book is a fixed layer (cover, rings,
+     * Sketchbook to page: while the pen plays, the hero's book is a fixed layer (cover and
      * page edges) above the pinned About page, which is the book's first page. The pen script
      * gives both the same 3D transform: isometric, then facing you, then zoomed in to full size.
      */
@@ -725,6 +723,11 @@
         transform-origin: 50% 0;
         backface-visibility: hidden;
         transform: translateZ(2px) rotateX(var(--hero-flip, 0deg));
+    }
+
+    /* the board opens with the cover */
+    .has-pen .hero-board {
+        transform: rotateX(var(--hero-flip, 0deg));
     }
 
     .has-pen .pen-pin {

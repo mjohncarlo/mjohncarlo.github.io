@@ -12,6 +12,15 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&display=swap">
     <link rel="stylesheet" href="style.css">
+    <script>
+        // No hero once the pen animation has played this session
+        // (or when it will not play): set before first paint so it never flashes.
+        try {
+            if (sessionStorage.getItem("pen-animation-played") === "1" || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                document.documentElement.classList.add("hero-gone");
+            }
+        } catch {}
+    </script>
 </head>
 
 <body>
@@ -28,14 +37,17 @@
     </div>
 
     <section id="hero" class="hero">
-        <!-- Kraft spiral sketchbook lying on the desk in 3D; the title is written on its cover -->
+        <!-- Charcoal hardbound sketchbook lying on the desk in 3D; the title is written on its cover -->
         <div class="hero-book">
             <div class="hero-book-shadow" aria-hidden="true"></div>
             <div class="hero-book-edge hero-book-edge-bottom" aria-hidden="true"></div>
             <div class="hero-book-edge hero-book-edge-right" aria-hidden="true"></div>
-            <div class="hero-page-holes" aria-hidden="true"></div>
+            <div class="hero-board" aria-hidden="true">
+                <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+                <b class="hero-band-edge"></b>
+            </div>
             <div class="hero-cover">
-                <div class="hero-holes" aria-hidden="true"></div>
+                <div class="hero-cover-border" aria-hidden="true"></div>
                 <h1 class="hero-title">
                     <span class="hero-greeting">Hi i'm</span>
                     <span class="hero-name">car<span class="l-slot">l</span>o</span>
@@ -43,12 +55,7 @@
                 <p class="hero-text">
                     I enjoy exploring technology, turning ideas into reality, and learning something new with every project.
                 </p>
-            </div>
-            <div class="hero-rings" aria-hidden="true">
-                <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-                <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-                <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-                <span></span><span></span><span></span><span></span><span></span>
+                <div class="hero-band" aria-hidden="true"></div>
             </div>
         </div>
     </section>
