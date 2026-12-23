@@ -1,9 +1,14 @@
-// Project gallery, plus the "What I've Built" statement transition.
-// The gallery starts after INTRO screens of scrolling, which the statement
-// transition uses to shrink the oversized heading into place.
+// Projects drum, plus the "What I've Built" statement transition.
+// The drum starts after INTRO screens of scrolling, which the statement
+// transition uses to shrink the oversized heading into place. After that the
+// drum turns one face per stretch of scrolling; once it stops, the other
+// faces fade away and only the current project stays.
 import { projects } from "./projects.js";
 
 const INTRO = 1.6; // screens of scrolling spent on the statement transition
+const GAP = 22; // px between neighbouring faces on the drum
+const MIN_FACES = 6; // the drum repeats the projects until it has at least this many faces
+const SETTLE_MS = 1500; // how long the drum must be still before the other faces fade
 
 const section = document.querySelector("#projects");
 const pin = section.querySelector(".projects-pin");
@@ -13,11 +18,163 @@ const mixed = heading.querySelector(".statement-text");
 const intro = pin.querySelector(".section-intro");
 const cue = pin.querySelector(".statement-cue");
 const gallery = document.querySelector("#project-gallery");
-let activeProjectId = projects[0]?.id;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+const n = projects.length;
+const faceCount = n * Math.max(1, Math.ceil(MIN_FACES / n));
+let current = -1;
+let geometry = [];
+let settleTimer = 0;
 let metrics = null;
 let frame = 0;
+let stage, drum, faces, descs, dots, details;
 
-/* ---------- gallery ---------- */
+/* ---------- markup ---------- */
+
+function linkMarkup(url, className, label) {
+    return url ? `<a href="${url}" class="project-cta ${className}" target="_blank" rel="noopener noreferrer">${label}</a>` : "";
+}
+
+function descMarkup(project) {
+    const links = linkMarkup(project.destinationUrl, "project-cta-fill", "View Project")
+        + linkMarkup(project.sourceUrl, "project-cta-outline", "Source Code");
+
+    return `<article class="project-desc" aria-hidden="true">
+        <h3 class="project-desc-title">${project.title}</h3>
+        <p class="project-desc-text">${project.description}</p>
+        ${links ? `<div class="project-desc-actions">${links}</div>` : ""}
+    </article>`;
+}
+
+function renderProjects() {
+    const faceMarkup = Array.from({ length: faceCount }, (_, j) => {
+        const project = projects[j % n];
+        // Only the first copy of each cover is announced; the repeats are decoration.
+        const repeat = j >= n;
+        return `<div class="drum-face" style="background-color: ${project.background || "#212529"}"${repeat ? ' aria-hidden="true"' : ""}>
+            <img src="${project.image}" alt="${repeat ? "" : `${project.title} cover`}" class="drum-face-img" decoding="async">
+            <span class="drum-face-shade"></span>
+        </div>`;
+    }).join("");
+
+    const dotMarkup = projects.map((project, i) =>
+        `<button type="button" class="project-dot" data-index="${i}" aria-label="Show ${project.title}"><span></span></button>`
+    ).join("");
+
+    gallery.innerHTML = `<div class="drum-layout">
+        <div class="drum-stage">
+            <div class="drum">${faceMarkup}</div>
+        </div>
+        <div class="project-details">
+            <div class="project-descs">${projects.map(descMarkup).join("")}</div>
+            <div class="project-dots">${dotMarkup}</div>
+        </div>
+    </div>`;
+
+    stage = gallery.querySelector(".drum-stage");
+    drum = gallery.querySelector(".drum");
+    faces = [...gallery.querySelectorAll(".drum-face")];
+    descs = [...gallery.querySelectorAll(".project-desc")];
+    dots = [...gallery.querySelectorAll(".project-dot")];
+    details = gallery.querySelector(".project-details");
+}
+
+/* ---------- drum geometry ---------- */
+
+// Fit a cover into the slot as large as it goes, keeping its shape.
+function fit(aspect, boxW, boxH) {
+    return aspect >= boxW / boxH
+        ? { w: Math.round(boxW), h: Math.round(boxW / aspect) }
+        : { w: Math.round(boxH * aspect), h: Math.round(boxH) };
+}
+
+// Radius at which faces of these heights (plus gaps) close the circle exactly.
+function radius(spans) {
+    const total = (r) => spans.reduce((sum, c) => sum + 2 * Math.asin(Math.min(1, c / (2 * r))), 0);
+    let lo = Math.max(...spans) / 2;
+    let hi = 100000;
+    for (let i = 0; i < 60; i++) {
+        const mid = (lo + hi) / 2;
+        if (total(mid) > 2 * Math.PI) lo = mid; else hi = mid;
+    }
+    return hi;
+}
+
+function layoutDrum() {
+    const stageW = stage.clientWidth;
+    const stageH = stage.clientHeight;
+    // The slot spans the column's width and two thirds of its height,
+    // so neighbouring faces still peek over the top and bottom.
+    const boxW = Math.max(120, stageW * 0.94);
+    const boxH = Math.max(120, stageH * 0.68);
+    const sizes = projects.map((project) => fit(project.aspect, boxW, boxH));
+    const spans = faces.map((_, j) => sizes[j % n].h + GAP);
+    const r = radius(spans);
+    const deg = 180 / Math.PI;
+    let acc = 0;
+
+    geometry = spans.map((span, j) => {
+        const theta = 2 * Math.asin(Math.min(1, span / (2 * r)));
+        const centre = acc + theta / 2;
+        acc += theta;
+        const size = sizes[j % n];
+        const face = faces[j];
+        face.style.width = `${size.w}px`;
+        face.style.height = `${size.h}px`;
+        face.style.left = `${Math.round((stageW - size.w) / 2)}px`;
+        face.style.top = `${Math.round((stageH - size.h) / 2)}px`;
+        const z = r * Math.cos(theta / 2);
+        face.style.transform = `rotateX(${(-centre * deg).toFixed(3)}deg) translateZ(${z.toFixed(2)}px)`;
+        return { centre: centre * deg, z };
+    });
+
+    if (current >= 0) {
+        turnDrum();
+    }
+}
+
+function turnDrum() {
+    const g = geometry[current];
+    drum.style.transform = `translateZ(${(-g.z).toFixed(2)}px) rotateX(${g.centre.toFixed(3)}deg)`;
+}
+
+// Shade faces by their distance round the drum; once settled, hide all but the current one.
+function shadeFaces(settled) {
+    faces.forEach((face, j) => {
+        let d = Math.abs(geometry[j].centre - geometry[current].centre) % 360;
+        if (d > 180) d = 360 - d;
+        const isCurrent = d < 1;
+        face.querySelector(".drum-face-shade").style.opacity = isCurrent ? "0" : Math.min(0.85, 0.35 + d / 120).toFixed(3);
+        face.style.opacity = isCurrent || !settled ? "1" : "0";
+    });
+}
+
+function showProject(index) {
+    if (index === current) {
+        return;
+    }
+
+    current = index;
+    turnDrum();
+    shadeFaces(false);
+
+    descs.forEach((desc, i) => {
+        const active = i === index;
+        desc.classList.toggle("is-active", active);
+        desc.setAttribute("aria-hidden", active ? "false" : "true");
+        desc.inert = !active;
+    });
+
+    dots.forEach((dot, i) => {
+        dot.classList.toggle("is-active", i === index);
+        dot.setAttribute("aria-current", i === index ? "true" : "false");
+    });
+
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => shadeFaces(true), reducedMotion.matches ? 0 : SETTLE_MS);
+}
+
+/* ---------- scroll ---------- */
 
 function introLength() {
     return window.innerHeight * INTRO;
@@ -27,100 +184,24 @@ function scrollPerProject() {
     return window.innerHeight * 0.6;
 }
 
-function getTrack() {
-    return gallery.querySelector(".project-gallery-track");
-}
-
 function updateSectionHeight() {
-    section.style.height = `${window.innerHeight + introLength() + scrollPerProject() * projects.length}px`;
+    section.style.height = `${window.innerHeight + introLength() + scrollPerProject() * n}px`;
 }
 
 function projectIndexFromScroll() {
     const progress = window.scrollY - section.offsetTop - introLength();
     const index = Math.floor(progress / scrollPerProject());
-    return Math.min(Math.max(index, 0), projects.length - 1);
+    return Math.min(Math.max(index, 0), n - 1);
 }
 
-function scrollTrackToPanel(panel, behavior = "smooth") {
-    const track = getTrack();
-    const panelLeft = panel.getBoundingClientRect().left - track.getBoundingClientRect().left + track.scrollLeft;
-    const panelRight = panelLeft + panel.offsetWidth;
-    let target = track.scrollLeft;
-
-    if (panelLeft < track.scrollLeft) {
-        target = panelLeft;
-    } else if (panelRight > track.scrollLeft + track.clientWidth) {
-        target = panelRight - track.clientWidth;
-    }
-
-    track.scrollTo({ left: target, behavior });
-}
-
-function scrollPageToProject(projectId) {
-    const index = projects.findIndex((project) => project.id === projectId);
+function scrollPageToProject(index) {
     window.scrollTo({ top: section.offsetTop + introLength() + scrollPerProject() * index + 1, behavior: "smooth" });
 }
 
-function linkMarkup(url, className, label) {
-    if (!url) {
-        return "";
-    }
-
-    return `<a href="${url}" class="${className}" target="_blank" rel="noopener noreferrer">${label}</a>`;
-}
-
-function projectMarkup(project) {
-    const isFeatured = project.id === activeProjectId;
-    const destinationLink = linkMarkup(project.destinationUrl, "btn btn-sm btn-light", "View Project");
-    const sourceLink = linkMarkup(project.sourceUrl, "btn btn-sm btn-outline-light", "Source Code");
-
-    return `<article class="project-panel${isFeatured ? " project-panel-featured" : ""}" data-project-id="${project.id}" tabindex="${isFeatured ? "-1" : "0"}" role="button" aria-label="View ${project.title}">
-        <div class="project-panel-button">
-            <img src="${project.imageUrl}" alt="${project.title} project preview" class="project-image">
-            <span class="project-panel-overlay"></span>
-            <span class="project-panel-content">
-                <span class="project-panel-title">${project.title}</span>
-                <span class="project-panel-description">${project.description}</span>
-                <span class="project-panel-actions">${destinationLink}${sourceLink}</span>
-            </span>
-        </div>
-    </article>`;
-}
-
-function renderProjects() {
-    gallery.innerHTML = `<div class="project-gallery-track">${projects.map(projectMarkup).join("")}</div>`;
-}
-
-function selectProject(panel) {
-    if (!panel || panel.dataset.projectId === activeProjectId) {
-        return;
-    }
-
-    activeProjectId = panel.dataset.projectId;
-    gallery.querySelectorAll(".project-panel").forEach((projectPanel) => {
-        const isActive = projectPanel === panel;
-        projectPanel.classList.toggle("project-panel-featured", isActive);
-        projectPanel.tabIndex = isActive ? -1 : 0;
-    });
-
-    panel.addEventListener("transitionend", () => {
-        if (panel.dataset.projectId === activeProjectId) {
-            scrollTrackToPanel(panel);
-        }
-    }, { once: true });
-}
-
-function handleGalleryClick(event) {
-    const panel = event.target.closest(".project-panel");
-    if (panel && panel.dataset.projectId !== activeProjectId) {
-        scrollPageToProject(panel.dataset.projectId);
-    }
-}
-
-function handleGalleryKeydown(event) {
-    if ((event.key === "Enter" || event.key === " ") && event.target.matches(".project-panel")) {
-        event.preventDefault();
-        scrollPageToProject(event.target.dataset.projectId);
+function handleDotClick(event) {
+    const dot = event.target.closest(".project-dot");
+    if (dot) {
+        scrollPageToProject(Number(dot.dataset.index));
     }
 }
 
@@ -176,10 +257,10 @@ function render() {
     intro.style.opacity = introIn.toFixed(3);
     intro.style.transform = `translateY(${((1 - introIn) * 24).toFixed(2)}px)`;
 
-    gallery.querySelectorAll(".project-panel").forEach((panel, index) => {
+    [stage, details].forEach((el, index) => {
         const shown = easeOut(segment(0.7 + index * 0.08, 0.9 + index * 0.05));
-        panel.style.opacity = shown.toFixed(3);
-        panel.style.transform = `translateY(${((1 - shown) * 48).toFixed(2)}px)`;
+        el.style.opacity = shown.toFixed(3);
+        el.style.transform = `translateY(${((1 - shown) * 48).toFixed(2)}px)`;
     });
 
     cue.style.opacity = (1 - segment(0, 0.06)).toFixed(3);
@@ -193,26 +274,22 @@ function requestRender() {
 
 function handlePageScroll() {
     requestRender();
-    const project = projects[projectIndexFromScroll()];
-    selectProject(gallery.querySelector(`[data-project-id="${project.id}"]`));
+    showProject(projectIndexFromScroll());
 }
 
 function handleResize() {
     updateSectionHeight();
     measure();
+    layoutDrum();
     render();
-    const activePanel = gallery.querySelector(".project-panel-featured");
-    if (activePanel) {
-        scrollTrackToPanel(activePanel, "instant");
-    }
 }
 
-if (gallery && projects.length > 0) {
-    gallery.addEventListener("click", handleGalleryClick);
-    gallery.addEventListener("keydown", handleGalleryKeydown);
+if (gallery && n > 0) {
     renderProjects();
+    gallery.addEventListener("click", handleDotClick);
     updateSectionHeight();
     measure();
+    layoutDrum();
     render();
     handlePageScroll();
     window.addEventListener("scroll", handlePageScroll, { passive: true });
