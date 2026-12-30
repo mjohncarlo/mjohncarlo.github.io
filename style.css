@@ -1,3 +1,83 @@
+    /* Site typography: one font, five sizes, three shades */
+    :root {
+        --bs-body-font-family: "Rubik", system-ui, sans-serif;
+        --bs-body-line-height: 1.6;
+        --bs-body-color: var(--text);
+        --bs-secondary-color: var(--text);
+
+        --size-title: min(2.75rem, 9vw);
+        --size-name: 2.5rem;
+        --size-pen: 2.4rem;
+        --size-sub: 1.125rem;
+        --size-small: 0.875rem;
+
+        --ink: #000;
+        --text: #2b2b2b;
+        --mute: #595959;
+        --pen-stroke: 8;
+    }
+
+    body {
+        -webkit-font-smoothing: antialiased;
+    }
+
+    .profile-card h1,
+    .statement,
+    .chat-intro h2,
+    .project-desc-title {
+        font-weight: 600;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+    }
+
+    .statement,
+    .chat-intro h2,
+    .project-desc-title {
+        font-size: var(--size-title);
+    }
+
+    .profile-card h1 {
+        font-size: var(--size-name);
+        text-wrap: balance;
+    }
+
+    h2[data-pen-text] {
+        font-size: var(--size-pen);
+    }
+
+    .skill-card h3,
+    .timeline-item h3 {
+        font-size: var(--size-sub);
+        font-weight: 600;
+        line-height: 1.35;
+        letter-spacing: -0.01em;
+        color: var(--ink);
+    }
+
+    @media (max-width: 575.98px) {
+        .profile-card h1 {
+            font-size: min(var(--size-name), 8vw);
+        }
+    }
+
+    /* the profile card is narrow here */
+    @media (min-width: 992px) and (max-width: 1199.98px) {
+        .profile-card h1 {
+            font-size: 1.875rem;
+        }
+
+        .profile-card .profile-details,
+        .profile-card .availability {
+            font-size: 0.8125rem;
+        }
+
+        .profile-card .availability {
+            padding-inline: 0.65rem;
+            white-space: nowrap;
+        }
+    }
+
     .hero {
         --hero-paper: #e9ecef;
         --hero-ink: #212529;
@@ -241,8 +321,7 @@
         padding: 0;
         list-style: none;
         text-align: left;
-        font-size: 0.95rem;
-        color: #5c636a;
+        font-size: var(--size-small);
     }
 
     .profile-details li {
@@ -283,8 +362,7 @@
         max-width: 40rem;
         margin-top: 0.5rem;
         margin-bottom: 0;
-        font-size: 1.05rem;
-        line-height: 1.6;
+        font-size: 1rem;
     }
 
     .skill-card,
@@ -318,8 +396,10 @@
         border: 1px solid #dee2e6;
         border-radius: 999px;
         background-color: #f8f9fa;
-        font-size: 0.875rem;
+        font-size: var(--size-small);
+        font-weight: 450;
         line-height: 1.2;
+        color: var(--ink);
     }
 
     .tools-card {
@@ -340,16 +420,14 @@
 
     .tools-label {
         flex: 0 0 11rem;
+        color: var(--ink);
     }
 
     .tools-label,
     .timeline-meta {
         margin: 0;
-        font-size: 0.8125rem;
-        font-weight: 600;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: #5c636a;
+        font-size: var(--size-small);
+        font-weight: 500;
     }
 
     .timeline-card {
@@ -401,6 +479,11 @@
 
     .timeline-meta {
         margin-bottom: 0.25rem;
+        color: var(--mute);
+    }
+
+    .timeline-item h3 + p {
+        font-size: var(--size-small);
     }
 
     .section-divider {
@@ -586,17 +669,11 @@
 
     .project-desc-title {
         margin: 0 0 0.875rem;
-        font-size: clamp(1.75rem, 3vw, 2.5rem);
-        font-weight: 700;
-        line-height: 1.1;
     }
 
     .project-desc-text {
         max-width: 38rem;
         margin: 0 0 1.75rem;
-        font-size: 1.0625rem;
-        line-height: 1.6;
-        color: #495057;
     }
 
     /* No buttons under it: no space held for them */
@@ -617,8 +694,8 @@
         padding: 0 1.25rem;
         border: 1px solid #212529;
         border-radius: 999px;
-        font-size: 0.9375rem;
-        font-weight: 500;
+        font-size: var(--size-small);
+        font-weight: 600;
         text-decoration: none;
         transition: background-color .2s ease, color .2s ease;
     }
@@ -708,8 +785,6 @@
 
         .project-desc-text {
             margin-bottom: 1rem;
-            font-size: 0.9375rem;
-            line-height: 1.5;
         }
 
         .project-dots {
@@ -762,12 +837,11 @@
         padding: 0.45rem 0.85rem 0.65rem;
         border-radius: 999px;
         font-family: var(--bs-body-font-family); /* the site's regular text font */
-        font-size: 0.95rem;
+        font-size: var(--size-small);
         font-weight: 500;
-        letter-spacing: 0.01em;
         line-height: 1.2;
         white-space: nowrap;
-        color: #495057;
+        color: var(--text);
         text-decoration: none;
         transition: color 200ms ease;
     }
@@ -789,7 +863,7 @@
     .site-nav-links a:hover,
     .site-nav-links a:focus-visible,
     .site-nav-links a.is-current {
-        color: #212529;
+        color: var(--ink);
     }
 
     .site-nav-links a:hover::after,
@@ -811,7 +885,6 @@
 
         .site-nav-links a {
             padding: 0.4rem 0.6rem 0.6rem;
-            font-size: 0.875rem;
         }
 
         .site-nav-links a::after {
@@ -845,7 +918,7 @@
         border-radius: 999px;
         background: #e8f5ee;
         color: #1e6b43;
-        font-size: 0.875rem;
+        font-size: var(--size-small);
         font-weight: 600;
     }
 
@@ -873,7 +946,8 @@
         border-radius: 999px;
         background: #212529;
         color: #fff;
-        font-size: 0.95rem;
+        font-size: var(--size-small);
+        font-weight: 600;
         transition: background 200ms ease;
     }
 
@@ -1017,38 +1091,96 @@
 
     .pen-word path {
         fill: none;
-        stroke: #212529;
-        stroke-width: 6.5;
+        stroke: var(--ink);
+        stroke-width: var(--pen-stroke);
         stroke-linecap: round;
         stroke-linejoin: round;
     }
 
-    /* Sketch to ink: right column stays hidden while the pen writes, then draws itself in. */
-    .has-pen:not(.pen-revealed) .pen-pin :is(.section-intro, .skill-card, .tools-card, .timeline-card) {
+    /*
+     * Introduction above Skills. Everything is sized from the column's width (--w), so both
+     * heading lines fill it; "What if?" is in the same handwriting as the other headings.
+     */
+    .intro {
+        container-type: inline-size;
+        margin-bottom: 4.5rem;
+    }
+
+    .intro > * {
+        --w: 97cqw;
+    }
+
+    .intro h2 {
+        margin: 0;
+        color: var(--ink);
+    }
+
+    .intro-lead,
+    .intro-what {
+        display: block;
+        white-space: nowrap;
+    }
+
+    .intro-lead {
+        font-size: calc(var(--w) * 0.1138);
+        font-weight: 700;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+        transform: rotate(-1deg);
+        transform-origin: 0 100%;
+    }
+
+    /* the font size only shows when the words are not drawn (reduced motion) */
+    .intro-what {
+        --pen-stroke: 10.5;
+        font-size: calc(var(--w) * 0.2);
+        line-height: 1.2;
+    }
+
+    .intro-what svg {
+        width: calc(var(--w) * 1.04);
+        max-width: none;
+        margin: calc(var(--w) * 0.012) 0 calc(var(--w) * -0.055) calc(var(--w) * -0.015);
+        transform: rotate(-1.5deg);
+    }
+
+    .intro-stroke {
+        display: block;
+        width: calc(var(--w) * 0.48);
+        height: auto;
+        margin-left: calc(var(--w) * 0.23);
+        fill: var(--ink);
+    }
+
+    .intro p {
+        margin: 1.75rem 0 0;
+        font-size: calc(var(--size-sub) * 1.1);
+    }
+
+    /* clear of the fixed menu */
+    @media (min-width: 992px) {
+        .intro {
+            margin-top: 3rem;
+        }
+    }
+
+    /* Sketch to ink: all but the photo and name stays hidden while the pen writes, then draws itself in. */
+    .has-pen:not(.pen-revealed) .profile-card > h1 ~ *,
+    .has-pen:not(.pen-revealed) .pen-pin :is(h2[data-pen-text], .intro-lead, .intro-what, .intro-stroke, .intro p, .section-intro, .skill-card, .tools-card, .timeline-card) {
         opacity: 0;
     }
 
-    .pen-revealed .pen-pin .section-intro {
-        animation: pen-ink-wipe 0.8s ease-out var(--pen-delay, 0s) both;
+    .pen-revealed .pen-pin :is(.intro-lead, .intro-what, .intro-stroke, .intro p) {
+        animation: pen-ink-wipe 0.8s ease-out both;
     }
 
-    .pen-revealed .pen-pin :is(.skill-card, .tools-card, .timeline-card) {
-        animation: pen-sketch 1.3s ease var(--pen-delay, 0s) both;
+    .pen-revealed .profile-card > h1 ~ * {
+        animation: pen-ink-fade 0.8s ease-out both;
     }
-
-    .pen-revealed .pen-pin :is(.skill-card, .tools-card, .timeline-card) > * {
-        animation: pen-ink-fade 0.5s ease calc(var(--pen-delay, 0s) + 0.8s) both;
-    }
-
-    .pen-pin section:nth-of-type(1) .col-md-6:nth-child(1) .skill-card { --pen-delay: 0.1s; }
-    .pen-pin section:nth-of-type(1) .col-md-6:nth-child(2) .skill-card { --pen-delay: 0.25s; }
-    .pen-pin section:nth-of-type(2) .section-intro { --pen-delay: 0.3s; }
-    .pen-pin .tools-card { --pen-delay: 0.45s; }
-    .pen-pin .timeline-card { --pen-delay: 0.65s; }
 
     @keyframes pen-ink-wipe {
-        from { clip-path: inset(-10px 100% -10px -10px); }
-        to { clip-path: inset(-10px -10px -10px -10px); }
+        from { clip-path: inset(-30px 100% -30px -30px); }
+        to { clip-path: inset(-30px); }
     }
 
     @keyframes pen-ink-fade {
@@ -1077,10 +1209,39 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .pen-revealed .pen-pin :is(.section-intro, .skill-card, .tools-card, .timeline-card),
-        .pen-revealed .pen-pin :is(.skill-card, .tools-card, .timeline-card) > * {
+        .pen-revealed .profile-card > h1 ~ *,
+        .pen-revealed .pen-pin :is(.intro-lead, .intro-what, .intro-stroke, .intro p) {
             animation: none;
         }
+    }
+
+    /*
+     * Scroll transitions, Skills and below: headings are written, text is wiped in and cards go
+     * from a dashed sketch to ink as they come into view (classes set by assets/js/scroll-transitions.js).
+     */
+    .ink { opacity: 0; }
+    .ink.in { opacity: 1; }
+
+    .ink.in path {
+        stroke-dasharray: 1 2;
+        animation: ink-write var(--for) linear var(--at) both;
+    }
+
+    .ink-text.in { animation: pen-ink-wipe 0.7s ease-out var(--wait, 0s) both; }
+
+    .ink-card.in { animation: pen-sketch 1s ease var(--wait, 0s) both; }
+    .ink-card.in > * { animation: pen-ink-fade 0.45s ease calc(var(--wait, 0s) + 0.5s) both; }
+
+    .section-intro.ink-text { --wait: 0.3s; }
+    .col-md-6 + .col-md-6 > .ink-card { --wait: 0.15s; }
+
+    /* already passed (page reopened further down): shown without playing */
+    .ink.still, .ink.still > *, .ink.still path { animation: none; }
+
+    @keyframes ink-write {
+        0% { stroke-dashoffset: 1; visibility: hidden; }
+        1% { visibility: visible; }
+        100% { stroke-dashoffset: 0; visibility: visible; }
     }
 
     .statement {
@@ -1096,10 +1257,10 @@
     }
 
     .statement-upper {
-        font-weight: 800;
+        font-weight: 700;
         letter-spacing: -0.04em;
         text-transform: uppercase;
-        color: #111;
+        color: var(--ink);
     }
 
     .statement-text {
@@ -1118,11 +1279,9 @@
         flex-direction: column;
         align-items: center;
         gap: 0.25rem;
-        font-size: 0.8125rem;
-        font-weight: 600;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: #5c636a;
+        font-size: var(--size-small);
+        font-weight: 500;
+        color: var(--mute);
         transform: translateX(-50%);
         pointer-events: none;
     }
@@ -1247,7 +1406,7 @@
         object-fit: cover;
     }
 
-    .chat-name { font-size: .875rem; font-weight: 500; color: #343a40; }
+    .chat-name { font-size: var(--size-small); font-weight: 600; color: var(--ink); }
     .chat-name i { font-size: .625rem; color: #adb5bd; }
 
     .chat-body {
@@ -1260,7 +1419,7 @@
         overscroll-behavior: contain;
     }
 
-    .chat-time { margin: 0 0 .75rem; text-align: center; font-size: .75rem; color: #6c757d; }
+    .chat-time { margin: 0 0 .75rem; text-align: center; font-size: .8125rem; color: var(--mute); }
     .chat-time b { font-weight: 600; }
 
     .bubble {
@@ -1268,7 +1427,7 @@
         margin: 0;
         padding: .55rem .95rem;
         border-radius: 1.125rem;
-        font-size: .95rem;
+        font-size: .9375rem;
         line-height: 1.45;
         overflow-wrap: anywhere;
         animation: bubble-in .25s ease both;
@@ -1321,11 +1480,9 @@
 
     .chat-from-label {
         flex: none;
-        font-size: .75rem;
-        font-weight: 600;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-        color: #5c636a;
+        font-size: var(--size-small);
+        font-weight: 500;
+        color: var(--mute);
     }
 
     .chat-email {

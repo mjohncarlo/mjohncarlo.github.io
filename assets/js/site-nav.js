@@ -22,6 +22,29 @@ function handleHomeClick(event) {
     location.replace(location.pathname + location.search);
 }
 
+// The menu appears while the opening still holds the page in place. Links used then have to end
+// the opening first: it shortens the page as it goes, which would stop the scroll halfway.
+function handleLinkClick(event) {
+    if (!root.classList.contains("has-pen")) {
+        return;
+    }
+
+    event.preventDefault();
+    const { hash } = event.currentTarget;
+    if (hash === "#hero") {
+        scrollTo({ top: 0 });
+        return;
+    }
+
+    const pin = document.querySelector(".pen-pin");
+    scrollTo({ top: pin.offsetTop + pin.querySelector(".pen-pin-spacer").offsetHeight + 1, behavior: "instant" });
+    const go = () => {
+        if (root.classList.contains("has-pen")) requestAnimationFrame(go);
+        else document.querySelector(hash).scrollIntoView();
+    };
+    go();
+}
+
 // Keep the underline under the section the middle of the screen is in.
 function trackCurrentSection(links) {
     const byId = new Map(links.map((link) => [link.hash.slice(1), link]));
@@ -47,16 +70,21 @@ function trackCurrentSection(links) {
 if (nav) {
     const links = [...nav.querySelectorAll(".site-nav-links a")];
     nav.querySelector(".site-nav-home")?.addEventListener("click", handleHomeClick);
+    links.forEach((link) => link.addEventListener("click", handleLinkClick));
 
     if ("IntersectionObserver" in window) {
         trackCurrentSection(links);
 
         if (hero) {
-            const observer = new IntersectionObserver(([entry]) => {
-                setNavVisible(!entry.isIntersecting);
-            });
+            // shown once the hero is out of view, or as soon as the opening reveals the introduction
+            let heroInView = true;
+            const update = () => setNavVisible(!heroInView || root.classList.contains("pen-revealed"));
 
-            observer.observe(hero);
+            new IntersectionObserver(([entry]) => {
+                heroInView = entry.isIntersecting;
+                update();
+            }).observe(hero);
+            new MutationObserver(update).observe(root, { attributes: true, attributeFilter: ["class"] });
         } else {
             setNavVisible(true);
         }

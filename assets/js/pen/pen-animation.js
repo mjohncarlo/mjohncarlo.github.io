@@ -1,8 +1,8 @@
 /*
  * Scroll-driven pen: the "l" in "carlo" turns into a pen (Blender frames), which then
- * writes each heading mid-screen and flicks it into place while the section is pinned.
+ * writes the name on the page and flicks it into the profile card while the section is pinned.
  */
-import { buildWord } from "./glyphs.js";
+import { buildPrinted, buildWord } from "./glyphs.js";
 
 const FRAME_COUNT = 90;
 const FRAME_MARGIN = 0.05 / 1.1; // empty space above/below the pen in every render
@@ -41,6 +41,8 @@ const OVERHANG = { left: 0.0048, right: 0.0071, top: 0.0048, bottom: 0.0048 };
 const canvas = document.querySelector(".pen-canvas");
 const floatLayer = document.querySelector(".pen-float");
 const headings = [...document.querySelectorAll("[data-pen-text]")];
+const card = document.querySelector(".profile-card");
+const name = card?.querySelector("h1"); // what the pen writes; the handwritten headings are simply there
 
 const clamp = (v, min = 0, max = 1) => Math.min(max, Math.max(min, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -104,28 +106,25 @@ function nearestFrame(i) {
     return null;
 }
 
-/* Puts the finished handwritten word in the heading (the same drawing the pen writes). */
+/* Puts the handwritten word in the heading. */
 function writeHeading(heading, i) {
     const text = heading.dataset.penText;
     const label = Object.assign(document.createElement("span"), { className: "visually-hidden", textContent: text });
-    const landed = buildWord(text, 17 + i * 31);
-    heading.replaceChildren(label, landed.svg);
-    return { text, landed };
+    heading.replaceChildren(label, buildWord(text, 17 + i * 31));
 }
 
-function setupWord(heading, i) {
-    const { text, landed } = writeHeading(heading, i);
-    const flying = buildWord(text, 17 + i * 31); // written mid-screen, then flicked
-    landed.svg.style.visibility = "hidden";
-    floatLayer.appendChild(flying.svg);
+/* The copy of an element's text that is written on the page, then flicked onto the element. */
+function setupWord(element) {
+    const flying = buildPrinted(element);
+    floatLayer.replaceChildren(flying.svg);
 
     const segments = [];
     let previous = null;
     for (const stroke of flying.strokes) {
         const { path } = stroke;
         stroke.length = path.getTotalLength();
-        stroke.start = stroke.matrix.transformPoint(path.getPointAtLength(0));
-        stroke.end = stroke.matrix.transformPoint(path.getPointAtLength(stroke.length));
+        stroke.start = path.getPointAtLength(0);
+        stroke.end = path.getPointAtLength(stroke.length);
         Object.assign(path.style, { strokeDasharray: `${stroke.length} ${stroke.length + 2}`, strokeDashoffset: stroke.length, visibility: "hidden" });
         if (previous) {
             const gap = Math.hypot(stroke.start.x - previous.end.x, stroke.start.y - previous.end.y);
@@ -135,7 +134,13 @@ function setupWord(heading, i) {
         previous = stroke;
     }
     const total = segments.reduce((sum, s) => sum + s.weight, 0);
-    return { text, landed, flying, ratio: flying.width / 128, segments, total, first: flying.strokes[0].start, last: previous.end, drawn: -1 };
+    return { text: element.textContent, element, flying, ratio: flying.width / flying.height, segments, total, first: flying.strokes[0].start, last: previous.end, drawn: -1 };
+}
+
+function textRect(element) {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range.getBoundingClientRect();
 }
 
 /* Pen point inside a word at writing progress p (word units), and reveal strokes when `draw` is set. */
@@ -151,11 +156,12 @@ function writeWord(word, p, draw = false) {
         if (segment.air) {
             if (current) point = { ...mix(segment.from, segment.to, easeSine(f)), tangentX: 0, lift: arc(f) * 0.6 };
         } else {
-            const { path, length, matrix } = segment.stroke;
+            const { path, length, finishes } = segment.stroke;
+            if (draw && finishes) finishes.style.mask = f === 1 ? "none" : ""; // no corner left covered
             if (draw) Object.assign(path.style, { strokeDashoffset: (length * (1 - f)).toFixed(2), visibility: f > 0 ? "visible" : "hidden" });
             if (current) {
-                const a = matrix.transformPoint(path.getPointAtLength(f * length));
-                const b = matrix.transformPoint(path.getPointAtLength(Math.min(length, f * length + 0.8)));
+                const a = path.getPointAtLength(f * length);
+                const b = path.getPointAtLength(Math.min(length, f * length + 0.8));
                 point = { x: a.x, y: a.y, tangentX: (b.x - a.x) / (Math.hypot(b.x - a.x, b.y - a.y) || 1), lift: 0 };
             }
         }
@@ -291,7 +297,8 @@ function measureLetter() {
 function start() {
     inkColor = getComputedStyle(hero.querySelector(".hero-name")).color || inkColor;
     const ctx = canvas.getContext("2d");
-    const words = headings.map(setupWord);
+    headings.forEach(writeHeading);
+    let words = [];
     let view = {};
     let letter = null;
     let stages = [];
@@ -330,7 +337,7 @@ function start() {
     const sectionTop = (s) => Math.min(Math.max(0, view.pinTop - s), view.pinTop + pinLength - s);
     const headingBox = (word, s) => ({ ...word.target, y: word.target.y + sectionTop(s) });
     const center = (box, word) => ({ x: box.x + box.w / 2, y: box.y + box.w / word.ratio / 2 });
-    const onBox = (box, word, p) => ({ x: box.x + (p.x * box.w) / word.flying.width, y: box.y + ((p.y - 12) * box.w) / word.flying.width });
+    const onBox = (box, word, p) => ({ x: box.x + (p.x * box.w) / word.flying.width, y: box.y + (p.y * box.w) / word.flying.width });
     const onMid = (word, p) => onBox(word.mid, word, p);
 
     function wordBox(word, s) {
@@ -367,6 +374,8 @@ function start() {
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
         spacer.style.height = "0px";
+        page.style.transform = "";
+        words = [setupWord(name)]; // measured flat; its line breaks can change with the window
         // the hero's own book box, straight from the CSS (centred on left/top by its transform)
         for (const prop of BOX_PROPS) book.style[prop] = "";
         const isoBox = { w: book.offsetWidth, h: book.offsetHeight, cx: book.offsetLeft, cy: book.offsetTop, ox: 0, oy: 0 };
@@ -396,11 +405,16 @@ function start() {
             heroTop: heroRect.top, heroLeft: heroRect.left,
             pinTop: pin.getBoundingClientRect().top + window.scrollY,
         };
+        // write in the space beside the profile card, or mid-screen where the card fills the width
+        const cardRight = card.getBoundingClientRect().right;
+        const paper = page.getBoundingClientRect();
+        const left = cardRight < w * 0.6 ? cardRight : paper.left;
+        const room = paper.right - left;
         for (const word of words) {
-            const rect = word.landed.svg.getBoundingClientRect();
-            const midWidth = Math.min(w * 0.86, h * 0.13 * word.ratio);
+            const rect = textRect(word.element);
+            const midWidth = Math.min(room * 0.86, h * 0.13 * word.flying.lines * word.ratio);
             word.target = { x: rect.left, y: rect.top - top, w: rect.width };
-            word.mid = { x: (w - midWidth) / 2, y: (h - midWidth / word.ratio) / 2, w: midWidth };
+            word.mid = { x: left + (room - midWidth) / 2, y: (h - midWidth / word.ratio) / 2, w: midWidth };
             word.flying.svg.style.width = `${rect.width}px`;
             word.drawn = -1;
         }
@@ -494,7 +508,7 @@ function start() {
             writeWord(word, (s - word.writeStart) / (word.writeEnd - word.writeStart), true);
             const landed = s >= word.floatEnd;
             const flying = s >= word.writeStart && !landed;
-            word.landed.svg.style.visibility = landed ? "visible" : "hidden";
+            word.element.style.opacity = landed ? "" : "0";
             word.flying.svg.style.opacity = flying ? "1" : "0";
             if (flying) {
                 const b = wordBox(word, s);
@@ -537,7 +551,7 @@ function start() {
         window.removeEventListener("resize", onResize);
         clearTimeout(resizeTimer);
         cancelAnimationFrame(request);
-        for (const word of words) word.landed.svg.style.visibility = "";
+        for (const word of words) word.element.style.opacity = "";
         canvas.remove();
         floatLayer.remove();
         spacer.style.height = "";
@@ -570,7 +584,7 @@ function start() {
     render();
 }
 
-const ready = hero && pin && section && page && spacer && book && bookShadow && canvas && floatLayer && headings.length;
+const ready = hero && pin && section && page && spacer && book && bookShadow && canvas && floatLayer && name;
 if (ready && hasPlayed()) {
     document.documentElement.classList.add("hero-gone");
     headings.forEach(writeHeading);
