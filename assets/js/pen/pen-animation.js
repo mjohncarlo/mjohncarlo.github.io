@@ -59,10 +59,10 @@ const lerpAngle = (a, b, t) => a + (((((b - a + Math.PI) % (2 * Math.PI)) + 2 * 
  * first page (the About section) under the cover. From then on the cover layer and the page
  * share one transform: facing you zoomed out, then full size (the normal page).
  */
-function bookPoses(w, h, isoBox) {
+function bookPoses(w, h, isoBox, pageH) {
     return {
         iso: { tx: 0, ty: 0, p: 3.1 * isoBox.w, rx: 52, rz: 26, s: 1 },
-        front: { tx: 0, ty: 0.021 * h, p: 2.03 * w, rx: 7, rz: 0, s: w < 768 ? 0.9 : 0.86 },
+        front: { tx: 0, ty: 0.021 * h + (h - pageH) / 2, p: 2.03 * w, rx: 7, rz: 0, s: w < 768 ? 0.9 : 0.86 },
         full: { tx: 0, ty: 0, p: 2.03 * w, rx: 0, rz: 0, s: 1 },
     };
 }
@@ -317,13 +317,33 @@ function start() {
         });
     }
 
+    /*
+     * The first page's height. Phones: a 5:7 sketchbook page, not the tall shape of the screen,
+     * until it zooms in to full size. The margin keeps the pinned scroll length the same.
+     */
+    function setPageHeight(height) {
+        page.style.height = height < view.h ? `${height.toFixed(1)}px` : "";
+        page.style.marginBottom = height < view.h ? `${(view.h - height).toFixed(1)}px` : "";
+    }
+
+    /* The book around a page of this height: larger by the cover's overhang, turning about the page's centre. */
+    function pageBox(height) {
+        const { w } = view;
+        const bookW = w / (1 - OVERHANG.left - OVERHANG.right);
+        const bookH = height + (OVERHANG.top + OVERHANG.bottom) * bookW;
+        const [cx, cy] = [bookW / 2 - OVERHANG.left * bookW, bookH / 2 - OVERHANG.top * bookW];
+        return { w: bookW, h: bookH, cx, cy, ox: w / 2 - cx, oy: height / 2 - cy };
+    }
+
     function scene(s) {
         const { iso, front, full } = view.poses;
         const turn = easeInOut(clamp(s / view.turnEnd));
         const zoom = easeInOut(clamp((s - view.zoomStart) / (view.zoomEnd - view.zoomStart)));
         const pose = s < view.turnEnd ? mixPose(iso, front, turn) : mixPose(front, full, zoom);
         const transform = poseTransform(pose);
-        setBox(mixPose(view.isoBox, view.pageBox, turn));
+        const height = lerp(view.pageH, view.h, zoom);
+        setPageHeight(height);
+        setBox(mixPose(view.isoBox, pageBox(height), turn));
         book.style.transform = transform;
         page.style.transform = transform;
         // the page is under the cover; it only takes over once the book is page-sized
@@ -367,32 +387,27 @@ function start() {
     }
 
     function layout() {
-        const [w, h] = [window.innerWidth, window.innerHeight];
+        const w = window.innerWidth;
+        const h = w < 768 ? canvas.offsetHeight : window.innerHeight; // phones: 100svh, steady when the address bar hides
         const ratio = Math.min(2, window.devicePixelRatio || 1);
         canvas.width = w * ratio;
         canvas.height = h * ratio;
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
         spacer.style.height = "0px";
-        page.style.transform = "";
+        page.style.transform = page.style.height = page.style.marginBottom = "";
         words = [setupWord(name)]; // measured flat; its line breaks can change with the window
         // the hero's own book box, straight from the CSS (centred on left/top by its transform)
         for (const prop of BOX_PROPS) book.style[prop] = "";
         const isoBox = { w: book.offsetWidth, h: book.offsetHeight, cx: book.offsetLeft, cy: book.offsetTop, ox: 0, oy: 0 };
-        // facing you, the first page is the page block: the book (cover) is that much larger, by
-        // its overhang, and turns about the page's centre so the two stay together
-        const bookW = w / (1 - OVERHANG.left - OVERHANG.right);
-        const bookH = h + (OVERHANG.top + OVERHANG.bottom) * bookW;
-        const [bookLeft, bookTop] = [-OVERHANG.left * bookW, -OVERHANG.top * bookW];
-        const pageBox = {
-            w: bookW, h: bookH, cx: bookLeft + bookW / 2, cy: bookTop + bookH / 2,
-            ox: w / 2 - (bookLeft + bookW / 2), oy: h / 2 - (bookTop + bookH / 2),
-        };
-        const poses = bookPoses(w, h, isoBox);
+        const pageH = w < 768 ? Math.min(h, w * 1.4) : h;
+        const poses = bookPoses(w, h, isoBox, pageH);
+        view = { w, h, pageH };
+        setPageHeight(pageH);
         // measure the headings and the "l" with the book facing you, cover closed:
         // that is where the pen meets them
         const front = poseTransform(poses.front);
-        setBox(pageBox);
+        setBox(pageBox(pageH));
         book.style.transform = front;
         page.style.transform = front;
         hero.style.setProperty("--hero-flip", "0deg");
@@ -401,7 +416,7 @@ function start() {
         const top = pin.getBoundingClientRect().top; // the page's untransformed top
         const penLength = clamp(h * 0.24, 150, 240);
         view = {
-            w, h, penLength, penWidth: penLength * 0.056, poses, isoBox, pageBox,
+            w, h, pageH, penLength, penWidth: penLength * 0.056, poses, isoBox,
             heroTop: heroRect.top, heroLeft: heroRect.left,
             pinTop: pin.getBoundingClientRect().top + window.scrollY,
         };
@@ -503,6 +518,7 @@ function start() {
         document.documentElement.classList.toggle("pen-revealed", s >= view.revealAt);
         if (s >= view.pinTop + pinLength) return finish(s);
         scene(s);
+        hero.querySelector(".hero-cue")?.classList.toggle("is-off", s > 8);
 
         for (const word of words) {
             writeWord(word, (s - word.writeStart) / (word.writeEnd - word.writeStart), true);
@@ -556,7 +572,7 @@ function start() {
         floatLayer.remove();
         spacer.style.height = "";
         for (const prop of BOX_PROPS) book.style[prop] = "";
-        page.style.transform = "";
+        page.style.transform = page.style.height = page.style.marginBottom = "";
         page.style.visibility = "";
         bookShadow.style.opacity = "";
         hero.style.visibility = "";
@@ -571,6 +587,7 @@ function start() {
     const requestRender = () => done || (request ||= requestAnimationFrame(render));
     let resizeTimer = 0;
     const onResize = () => {
+        if (view.w < 768 && window.innerWidth === view.w && canvas.offsetHeight === view.h) return; // only the address bar moved
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(() => (layout(), render()), 150);
     };

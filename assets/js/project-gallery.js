@@ -18,6 +18,7 @@ const mixed = heading.querySelector(".statement-text");
 const intro = pin.querySelector(".section-intro");
 const cue = pin.querySelector(".statement-cue");
 const gallery = document.querySelector("#project-gallery");
+const phone = matchMedia("(max-width: 767.98px), (max-width: 991.98px) and (max-height: 500px)"); // upright or sideways
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 const n = projects.length;
@@ -106,7 +107,7 @@ function layoutDrum() {
     // The slot spans the column's width and two thirds of its height,
     // so neighbouring faces still peek over the top and bottom.
     const boxW = Math.max(120, stageW * 0.94);
-    const boxH = Math.max(120, stageH * 0.68);
+    const boxH = Math.max(120, stageH * (phone.matches ? 0.84 : 0.68));
     const sizes = projects.map((project) => fit(project.aspect, boxW, boxH));
     const spans = faces.map((_, j) => sizes[j % n].h + GAP);
     const r = radius(spans);
@@ -176,16 +177,21 @@ function showProject(index) {
 
 /* ---------- scroll ---------- */
 
+// Phones: the pinned screen's own height (100svh), which stays put when the address bar hides.
+function screenHeight() {
+    return phone.matches ? pin.offsetHeight : window.innerHeight;
+}
+
 function introLength() {
-    return window.innerHeight * INTRO;
+    return screenHeight() * INTRO;
 }
 
 function scrollPerProject() {
-    return window.innerHeight * 0.6;
+    return screenHeight() * 0.6;
 }
 
 function updateSectionHeight() {
-    section.style.height = `${window.innerHeight + introLength() + scrollPerProject() * n}px`;
+    section.style.height = `${screenHeight() + introLength() + scrollPerProject() * n}px`;
 }
 
 function projectIndexFromScroll() {
@@ -277,7 +283,13 @@ function handlePageScroll() {
     showProject(projectIndexFromScroll());
 }
 
+let lastWidth = window.innerWidth;
+let lastPin = pin.offsetHeight;
 function handleResize() {
+    // The address bar showing or hiding also fires resize: nothing to lay out again.
+    if (phone.matches && window.innerWidth === lastWidth && pin.offsetHeight === lastPin) return;
+    lastWidth = window.innerWidth;
+    lastPin = pin.offsetHeight;
     updateSectionHeight();
     measure();
     layoutDrum();
